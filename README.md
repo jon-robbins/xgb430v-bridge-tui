@@ -8,15 +8,12 @@
 
 ## Why I built this
 
-First, credit where it's due: **DIGI Spain's 10 Gbps fibre (*PRO-DIGI*) is a genuinely great deal.** One reason they can offer 10 Gbps service at such a low price, though, is that the bundled ISP router effectively limits how much of that bandwidth you can actually use in practice: four of its five Ethernet ports are capped at **1 GbE**, leaving only a **single 10G port** (the blue `WAN/LAN5` port), and DIGI makes it hard to hand that connection off cleanly to your own multi-gigabit or 10G router/switch:
+DIGI Spain's 10 Gbps fibre is a great deal, but the bundled TP-Link XGB430v Pro is sneaky: they sell 10 Gbps knowing most people will never use it, because four of its five Ethernet ports are capped at 1 GbE and DIGI hides the tools needed to hand off the single 10G port to your own router.
 
-- **No bridge mode in the stock UI:** DIGI hides bridge mode and most advanced settings so you are pushed into double NAT behind their box (and enabling features like DoS protection disables hardware NAT acceleration and tanks throughput).
-- **Hidden operator backdoor:** The router ships with a hidden `admin` account (whose password is never shown to you) and an always-on **TR-069 / CWMP** remote-management channel running on a separate VLAN (`VLAN 2`), allowing DIGI to reach your router and silently overwrite your configuration even if you disconnect Internet PPPoE.
-- **Locked-down UI over capable firmware:** Under the hood, TP-Link's firmware already includes native GPON Bridge Mode, per-port 10G binding, SSH/Telnet, advanced firewall, and QoS — DIGI simply hides them with client-side JavaScript flags (`INCLUDE_USER_RESTRICTION=1`).
+- **Hidden features:** Native GPON Bridge Mode, per-port 10G binding, and advanced settings are already in TP-Link's firmware — DIGI hides them with client-side JS (`INCLUDE_USER_RESTRICTION=1`).
+- **Operator backdoor:** Ships with a hidden `admin` account and always-on TR-069/CWMP over VLAN 2 so DIGI can remotely access and overwrite your router.
 
-I just wanted to use my own router (OpenWrt) at full speed without double NAT, without installing Tampermonkey/browser extensions, and without cracking open the router enclosure for UART. So I built this standalone TUI.
-
-Tested live on **DIGI Spain TP-Link XGB430v Pro v1.0** (`0.2.0 3.2.1 v60c3.0 Build 250808 Rel.72518n`, Airoha EN7581) — verified at **2,338 / 2,330 Mbps** symmetric (2.5G OpenWrt `eth1` ceiling), **1.01 ms** idle latency, **0% packet loss**, and native **`/56` IPv6 Prefix Delegation**.
+I just wanted to use my own router without double NAT, browser extensions, or opening the case — so I built this. *(Verified live on DIGI XGB430v Pro v1.0 `Build 250808`: 2,338 / 2,330 Mbps on 2.5G OpenWrt, 1.01 ms latency, native `/56` IPv6.)*
 
 ---
 
