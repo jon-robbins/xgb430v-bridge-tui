@@ -64,6 +64,20 @@ uv run xgb430v-bridge revert                                           # revert 
 
 ---
 
+## Disclaimers & Compatibility Matrix
+
+- **Tested on my unit only:** This tool was developed and verified on my own DIGI Spain router. ISPs ship multiple hardware revisions and push firmware updates that may change backup encryption (for example, switching from DES-ECB to AES), data-model fields, or port mappings without notice.
+- **Use at your own risk:** Always save a `_backupcfg.bin` backup before making changes. Because this tool only uses native router settings (no firmware flashing), holding the recessed **Reset** pinhole for ~10 seconds restores factory DIGI defaults if anything goes wrong.
+- **Verified on another model or firmware build?** Please open a PR updating the table below (and `recon/other-models.md`) with your exact model, hardware version, and firmware build string.
+
+| Model | Hardware Rev | ISP / Region | Firmware Build | Status | Notes |
+| --- | --- | --- | --- | --- | --- |
+| **TP-Link XGB430v Pro** | `v1.0` | DIGI Spain | `0.2.0 3.2.1 v60c3.0 Build 250808 Rel.72518n` | **Verified** | Full flow: auto-elevation, GPON Bridge on `WAN/LAN5` (10G), CWMP off, hardening, backup decrypt |
+| **TP-Link XGB430v** *(non-Pro, 2.5G)* | `v1.0` | DIGI Spain | *(untested)* | **Community testing needed** | Dynamic port map (`INCLUDE_WPB_ETH_PORT_MAP`) should detect the 2.5G port automatically — PRs welcome |
+| **Other XGB430v / Aginet builds** | — | Any | *(untested)* | **Untested** | If `INCLUDE_AES_ENCRYPT_CONFIGFILE=1`, auto-elevation warns cleanly; direct `admin` login may still work |
+
+---
+
 ## Documentation & Reverse-Engineering Notes
 
 - **[Technical Bridge Mode How-To](docs/bridge-mode-howto.md)** — Exact step-by-step mechanics required to enable GPON Bridge Mode (`DEV2_ADT_WAN`, `VLAN 2` vs `VLAN 20`, `ETH__4` port binding, downstream OpenWrt/PPPoE setup, Intel `I226` EEE fix, wired management port, and GDPR/LZSS wire protocol).
