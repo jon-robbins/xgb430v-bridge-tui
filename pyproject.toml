@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "xgb430v-bridge-tui"
+version = "0.1.0"
+description = "Standalone TUI and CLI to enable GPON Bridge Mode and harden DIGI Spain TP-Link XGB430v Pro routers without browser extensions or UART disassembly."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27.0",
+    "pycryptodome>=3.20.0",
+    "questionary>=2.0.1",
+    "rich>=13.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+xgb430v-bridge = "xgb430v_bridge.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/xgb430v_bridge"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

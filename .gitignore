@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+.env
+.env.*
+*.bin
+*.xml
+*.bak
+xgb430v-setup-summary-*.txt
+.DS_Store

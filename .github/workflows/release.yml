@@ -1,0 +1,73 @@
+name: CI and Release Binaries
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --extra dev
+      - run: uv run ruff check src tests
+      - run: uv run pytest -v
+
+  build-binaries:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: xgb430v-bridge-macos-arm64
+          - os: ubuntu-latest
+            artifact: xgb430v-bridge-linux-x86_64
+          - os: windows-latest
+            artifact: xgb430v-bridge-windows-x86_64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv pip install pyinstaller
+      - name: Build single-file executable
+        shell: bash
+        run: |
+          uv run pyinstaller \
+            --onefile \
+            --name xgb430v-bridge \
+            --collect-submodules questionary \
+            --collect-submodules rich \
+            src/xgb430v_bridge/cli.py
+          mkdir -p release-assets
+          if [ -f dist/xgb430v-bridge.exe ]; then
+            cp dist/xgb430v-bridge.exe "release-assets/${{ matrix.artifact }}"
+          else
+            cp dist/xgb430v-bridge "release-assets/${{ matrix.artifact }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: release-assets/${{ matrix.artifact }}
+
+  publish-release:
+    needs: build-binaries
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*
