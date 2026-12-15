@@ -81,19 +81,28 @@ uv run xgb430v-bridge revert                                           # revert 
 ## Documentation & Reverse-Engineering Notes
 
 - **[Technical Bridge Mode How-To](docs/bridge-mode-howto.md)** — Exact step-by-step mechanics required to enable GPON Bridge Mode (`DEV2_ADT_WAN`, `VLAN 2` vs `VLAN 20`, `ETH__4` port binding, downstream OpenWrt/PPPoE setup, Intel `I226` EEE fix, wired management port, and GDPR/LZSS wire protocol).
-- **[Reverse-Engineering & Cross-Model Recon (`recon/`)](recon/README.md)** — Agent- and developer-ready dossiers documenting verified wins, confirmed dead ends (UART/Secure Boot/SFU/PPPoE relay), sibling TP-Link Aginet models, and standalone XGS-PON ONT bypass options (`Huawei HN8010Ts-20`, `WAS-110` 8311):
-  - [recon/xgb430v-pro.md](recon/xgb430v-pro.md)
-  - [recon/other-models.md](recon/other-models.md)
+- **[Reverse-Engineering & Cross-Model Recon (`recon/`)](recon/README.md)** — Agent- and developer-ready dossiers documenting verified wins, confirmed dead ends (UART/Secure Boot/SFU/PPPoE relay), full GPL/U-Boot/EU1 binary audit, TR-181 data-model map, sibling TP-Link Aginet models, and standalone XGS-PON ONT bypass options (`Huawei HN8010Ts-20`, `WAS-110` 8311):
+  - [recon/xgb430v-pro.md](recon/xgb430v-pro.md) — Executive summary, wins & dead ends
+  - [recon/firmware-and-gpl.md](recon/firmware-and-gpl.md) — EU1 `mkimage4_rsa2048` header, U-Boot/ATF Secure Boot SMC IDs, MTD layout, kernel modules & live DIGI vs GPL flag diffs
+  - [recon/web-ui-and-datamodel.md](recon/web-ui-and-datamodel.md) — GDPR crypto quirks, `DEV2_*` OID schemas & `/main/*.htm` page map
+  - [recon/other-models.md](recon/other-models.md) — Sibling TP-Link Aginet models, other DIGI 10G boxes, own-ONT hardware & verified BandaAncha threads
 
 ---
 
-## Credits & Acknowledgements
+## Credits & Useful Threads
 
 Huge credit to the community researchers whose work made this tool possible:
 
 - **[`tasarren/digi-router-unlocker`](https://github.com/tasarren/digi-router-unlocker)** — Created the browser extension / Tampermonkey userscript for the DIGI TP-Link XGB430v Pro that uncovered the client-side `INCLUDE_USER_RESTRICTION` lock, the DES-ECB backup key derivation (`40981e01`), the TP-Link LZSS backup decompressor, and the `DEV2_*` management OIDs. This TUI directly builds on those findings so users can run the entire setup cleanly from a terminal without needing a browser extension.
 - **[`vvalencian/XGB430vProDigiDecrypt`](https://github.com/vvalencian/XGB430vProDigiDecrypt)** — Python credential extractor for DIGI XGB430v Pro backups.
-- **[BandaAncha.eu](https://bandaancha.eu/)** community — Particularly *AsTuRkInG*, *Barquillo*, and the DIGI 10Gb fibre threads documenting GPON bridge mode, VLAN 20 behaviour, Intel `I226` EEE caveats, and XGS-PON OLT authentication.
+- **[BandaAncha.eu](https://bandaancha.eu/) community threads (Spanish, verified links):**
+  - [Ver datos PPPoE, GPON SN y activar modo Bridge en el router Tp-Link XGB430v de Digi](https://bandaancha.eu/foros/obtener-datos-pppoe-activar-modo-bridge-1759153) — Main UI bridge-mode & PPPoE/GPON SN thread (*AsTuRkInG* / *Barquillo*)
+  - [Script para extraer credenciales admin del router Tp-Link XGB430v Pro de Digi](https://bandaancha.eu/foros/script-python-extraer-credenciales-admin-1761260) — Python admin credential extraction discussion
+  - [Reseteo de interfaz WAN con Tp-Link XGB430v modo bridge y intel I226 en OpenWrt](https://bandaancha.eu/foros/reseteo-interfaz-wan-tp-link-xgb430v-1761619) — Intel `I226-V` 2.5G bridge-mode link-reset troubleshooting under OpenWrt
+  - [Tp-Link XGB430v Pro modo Bridge con Asus rt-be88u Fibra 10Gbit](https://bandaancha.eu/foros/tp-link-xgb430v-pro-modo-bridge-asus-rt-1759615) — 10 Gbps bridge setup with third-party Asus router
+  - [Cómo sustituir el router de la fibra Digi 10Gb por un ONT XGS-PON y router propio](https://bandaancha.eu/foros/sustituir-router-zte-f8648p-ont-xgspon-1749897) — Replacing the DIGI router completely with an external XGS-PON ONT + own 10G router
+  - [FAQ configuraciones y soluciones para Digi: router propio, telefonía, etc.](https://bandaancha.eu/foros/hilos-sobre-configuraciones-soluciones-1742255) — Master DIGI third-party router & VoIP FAQ index
+  - [Cómo es el router TP-Link XGB430v de fibra Pro-Digi 10 Gb](https://bandaancha.eu/articulos/digi-estrena-nuevo-router-wifi-7-fibra-11577) — Hardware overview article
 
 ## Licence
 

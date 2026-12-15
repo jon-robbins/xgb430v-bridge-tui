@@ -114,7 +114,7 @@ config interface 'wan'
 *(OpenWrt automatically spawns `wan_6` for the `/56` IPv6 prefix; add `wan_6` to your firewall `wan` zone alongside `wan`.)*
 
 ### Intel `I226-V` 2.5G NIC caveat (OpenWrt / Linux)
-Community reports on `bandaancha.eu` document periodic ~30 s WAN link drops between bridged XGB430v units and Intel `I226-V` 2.5 GbE NICs when Energy Efficient Ethernet (EEE) is enabled. Verify EEE is disabled:
+Community reports on BandaAncha ([*Reseteo de interfaz WAN con Tp-Link XGB430v modo bridge y intel I226 en OpenWrt*](https://bandaancha.eu/foros/reseteo-interfaz-wan-tp-link-xgb430v-1761619)) document periodic ~30 s WAN link drops between bridged XGB430v units and Intel `I226-V` 2.5 GbE NICs when Energy Efficient Ethernet (EEE) is enabled. Verify EEE is disabled:
 
 ```sh
 ethtool --show-eee eth1

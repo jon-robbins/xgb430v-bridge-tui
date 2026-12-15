@@ -59,3 +59,20 @@ If a user wants to eliminate the XGB430v Pro entirely (or exceed 2.5 Gbps with 1
 - **Worked at full 10 Gbps PPPoE:** TP-Link Omada `ER8411` (hardware PPPoE offload), MikroTik `CCR2116`, UniFi `UXG-Fiber` (≥8 Gbps).
 - **Struggled at 10 Gbps PPPoE:** UniFi `UDM/Pro/SE`, `UXG-Pro`, QNAP `QHora-322`, MikroTik `CCR2004` (unstable upload), pfSense/OPNsense (FreeBSD PPPoE bottleneck).
 - **For 2.5 Gbps targets:** Linux / OpenWrt x86-64 on Intel `N100` easily saturates 2.5 Gbps PPPoE (verified at 2.34 Gbps symmetric, 1.01 ms idle latency).
+
+---
+
+## 4. Verified Spanish Community Reference Threads (`bandaancha.eu`)
+
+All URLs verified HTTP 200 with canonical titles (December 2026):
+
+- **GPON Bridge Mode / PPPoE / GPON SN:** [Ver datos PPPoE, GPON SN y activar modo Bridge en el router Tp-Link XGB430v de Digi](https://bandaancha.eu/foros/obtener-datos-pppoe-activar-modo-bridge-1759153)
+- **Admin Credential Extraction (`digi_credentials.py`):** [Script para extraer credenciales admin del router Tp-Link XGB430v Pro de Digi](https://bandaancha.eu/foros/script-python-extraer-credenciales-admin-1761260)
+- **Intel `I226-V` + OpenWrt Bridge Drops:** [Reseteo de interfaz WAN con Tp-Link XGB430v modo bridge y intel I226 en OpenWrt](https://bandaancha.eu/foros/reseteo-interfaz-wan-tp-link-xgb430v-1761619)
+- **10G Bridge with Asus RT-BE88U:** [Tp-Link XGB430v Pro modo Bridge con Asus rt-be88u Fibra 10Gbit](https://bandaancha.eu/foros/tp-link-xgb430v-pro-modo-bridge-asus-rt-1759615)
+- **DIGI Firmware Lockdowns ("Capado"):** [Router Tp-Link XGB430v fibra 10 Gb Pro-Digi totalmente capado](https://bandaancha.eu/foros/router-tp-link-fibra-10gb-totalmente-1759752)
+- **Web Port 443 / Reverse Proxy Conflict:** [Router Tp-Link XGB430v Pro - Error al modificar el puerto de la web de gestión](https://bandaancha.eu/foros/router-tp-link-xgb430v-pro-error-1761009)
+- **Replacing DIGI Unit with Retail XGB430v Pro:** [Sustituto para el Digi XGB 430v Pro](https://bandaancha.eu/foros/sustituto-digi-xgb-430v-pro-1761128)
+- **Own XGS-PON ONT & 10G Router Replacement:** [Cómo sustituir el router de la fibra Digi 10Gb por un ONT XGS-PON y router propio](https://bandaancha.eu/foros/sustituir-router-zte-f8648p-ont-xgspon-1749897)
+- **Master DIGI Third-Party Router / VoIP FAQ:** [FAQ configuraciones y soluciones para Digi: router propio, telefonía, etc.](https://bandaancha.eu/foros/hilos-sobre-configuraciones-soluciones-1742255)
+- **Hardware Overview Article:** [Cómo es el router TP-Link XGB430v de fibra Pro-Digi 10 Gb](https://bandaancha.eu/articulos/digi-estrena-nuevo-router-wifi-7-fibra-11577)
