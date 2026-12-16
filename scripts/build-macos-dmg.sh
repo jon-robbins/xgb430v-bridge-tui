@@ -56,10 +56,6 @@ clang -arch "$ARCH" -O2 -Wall -Wextra -mmacosx-version-min=12.0 \
   "$ROOT_DIR/packaging/macos/launcher.c" \
   -o "$APP_PATH/Contents/MacOS/XGB430vBridge"
 
-clang -arch "$ARCH" -O2 -Wall -Wextra -mmacosx-version-min=12.0 \
-  "$ROOT_DIR/packaging/macos/tty_runner.c" \
-  -o "$APP_PATH/Contents/MacOS/xgb430v-bridge-tty"
-
 cat > "$APP_PATH/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -106,11 +102,6 @@ if [[ -n "$SIGN_IDENTITY" ]]; then
         "$bin"
     fi
   done < <(find "$APP_PATH/Contents/Resources/cli" -type f -print0)
-
-  codesign --force --options runtime --timestamp \
-    --entitlements "$ENTITLEMENTS" \
-    --sign "$SIGN_IDENTITY" \
-    "$APP_PATH/Contents/MacOS/xgb430v-bridge-tty"
 
   codesign --force --options runtime --timestamp \
     --entitlements "$ENTITLEMENTS" \

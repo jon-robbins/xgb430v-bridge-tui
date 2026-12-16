@@ -1,6 +1,6 @@
 # xgb430v-bridge-tui
 
-**English** | [Español](README.es.md)
+**English** | [Català](README.ca.md) | [Español](README.es.md)
 
 **Turn your DIGI Spain TP-Link XGB430v / XGB430v Pro into a clean GPON Bridge and lock down DIGI's operator access — directly from your terminal, with no browser extension and no opening the router.**
 

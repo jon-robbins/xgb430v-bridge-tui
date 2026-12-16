@@ -1,6 +1,6 @@
 # xgb430v-bridge-tui
 
-[English](README.md) | **Español**
+[English](README.md) | [Català](README.ca.md) | **Español**
 
 **Convierte tu TP-Link XGB430v / XGB430v Pro de DIGI España en un modo Bridge GPON limpio y cierra el acceso remoto del operador — directamente desde tu equipo, sin extensiones de navegador y sin abrir el router.**
 
