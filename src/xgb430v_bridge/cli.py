@@ -154,7 +154,13 @@ def main(argv: list[str] | None = None) -> int:
 
     # No subcommand -> launch interactive Rich + questionary TUI
     if not args.command:
-        return run_tui(default_host=args.host)
+        rc = run_tui(default_host=args.host)
+        if getattr(sys, "frozen", False) and sys.platform == "win32" and sys.stdin.isatty():
+            try:
+                input("\nPress Enter to close...")
+            except EOFError:
+                pass
+        return rc
 
     # Offline backup decryption does not need router connectivity
     if args.command == "decrypt-backup":

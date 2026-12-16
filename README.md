@@ -19,13 +19,13 @@ I just wanted to use my own router without double NAT, browser extensions, or op
 
 ## Quick Start
 
-### Option 1 — Standalone executable (no Python required)
+### Option 1 — Standalone download (no Python required)
 
-Download the pre-built binary for **Windows (`.exe`)**, **macOS**, or **Linux** from the **Releases** page and run it in a terminal:
+Download from the **[Releases](https://github.com/jon-robbins/xgb430v-bridge-tui/releases)** page:
 
-```bash
-./xgb430v-bridge
-```
+- **macOS (Apple Silicon):** Open `XGB430v-Bridge-macos-arm64.dmg` (Developer ID signed & Apple notarized) and double-click **`XGB430v Bridge.app`** (or drag it to Applications).
+- **Windows:** Double-click `xgb430v-bridge-windows-x86_64.exe` (or run it from PowerShell / Terminal).
+- **Linux:** `chmod +x xgb430v-bridge-linux-x86_64 && ./xgb430v-bridge-linux-x86_64`
 
 ### Option 2 — Run from source with [`uv`](https://docs.astral.sh/uv/) (Python 3.11+)
 
