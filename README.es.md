@@ -21,6 +21,8 @@ Solo quería usar mi propio router sin doble NAT, sin instalar extensiones de na
 
 ## Inicio rápido
 
+> **¿Prefieres hacerlo manualmente con código de navegador mínimo y fácil de auditar?** Usa **[`tasarren/digi-router-unlocker`](https://github.com/tasarren/digi-router-unlocker)** (extensión de navegador / Tampermonkey) directamente en la interfaz web de TP-Link y sigue la **[Guía técnica del modo Bridge](docs/bridge-mode-howto.md)**. Usa la TUI independiente de abajo si prefieres automatizar todo el proceso sin ninguna extensión de navegador.
+
 ### Opción 1 — Descarga directa (sin instalar Python)
 
 Descárgalo desde la página de **[Releases](https://github.com/jon-robbins/xgb430v-bridge-tui/releases)**:
