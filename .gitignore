@@ -13,3 +13,4 @@ build/
 *.bak
 xgb430v-setup-summary-*.txt
 .DS_Store
+.superpowers/
