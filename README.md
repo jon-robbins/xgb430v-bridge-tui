@@ -81,7 +81,6 @@ uv run xgb430v-bridge revert                                           # revert 
 | **Other XGB430v / Aginet builds** | — | Any | *(untested)* | **Untested** | If `INCLUDE_AES_ENCRYPT_CONFIGFILE=1`, auto-elevation warns cleanly; direct `admin` login may still work |
 
 ---
-
 ## Documentation & Reverse-Engineering Notes
 
 - **[Technical Bridge Mode How-To](docs/bridge-mode-howto.md)** — Exact step-by-step mechanics required to enable GPON Bridge Mode (`DEV2_ADT_WAN`, `VLAN 2` vs `VLAN 20`, `ETH__4` port binding, downstream OpenWrt/PPPoE setup, Intel `I226` EEE fix, wired management port, and GDPR/LZSS wire protocol).
@@ -90,6 +89,10 @@ uv run xgb430v-bridge revert                                           # revert 
   - [recon/firmware-and-gpl.md](recon/firmware-and-gpl.md) — EU1 `mkimage4_rsa2048` header, U-Boot/ATF Secure Boot SMC IDs, MTD layout, kernel modules & live DIGI vs GPL flag diffs
   - [recon/web-ui-and-datamodel.md](recon/web-ui-and-datamodel.md) — GDPR crypto quirks, `DEV2_*` OID schemas & `/main/*.htm` page map
   - [recon/other-models.md](recon/other-models.md) — Sibling TP-Link Aginet models, other DIGI 10G boxes, own-ONT hardware & verified BandaAncha threads
+---
+
+## AI disclosure
+CLI app and features were developed by AI (Qwen4 35B + DeepSeek Flash 4.1 1214 + Gemini 4 Neon), but I audited all code. Also I told the model "make no mistakes" so it should be fine. 
 
 ---
 
