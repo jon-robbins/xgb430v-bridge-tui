@@ -14,6 +14,7 @@ from rich.console import Console
 from xgb430v_bridge import __version__
 from xgb430v_bridge.backup import decrypt_backup, extract_credentials
 from xgb430v_bridge.client import RouterError, XGB430vClient, discover_router_ip
+from xgb430v_bridge.i18n import set_language, t
 from xgb430v_bridge.operations import (
     change_lan_ip,
     download_and_decrypt_backup,
@@ -81,6 +82,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Log in with --user (e.g. `user`), extract `admin` password from backup, and elevate",
     )
     p.add_argument("--timeout", type=float, default=10.0, help="HTTP timeout in seconds")
+    p.add_argument(
+        "--lang",
+        choices=("auto", "en", "ca", "es"),
+        default=os.environ.get("XGB430V_LANG", "auto"),
+        help="Interface language (default: auto-detect system locale)",
+    )
 
     sub = p.add_subparsers(dest="command")
 
@@ -151,13 +158,14 @@ def _confirm_cli(actions: list[str], *, dry_run: bool, assume_yes: bool) -> bool
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
+    set_language(args.lang)
 
     # No subcommand -> launch interactive Rich + questionary TUI
     if not args.command:
         rc = run_tui(default_host=args.host)
         if getattr(sys, "frozen", False) and sys.platform == "win32" and sys.stdin.isatty():
             try:
-                input("\nPress Enter to close...")
+                input(t("press_enter_close"))
             except EOFError:
                 pass
         return rc

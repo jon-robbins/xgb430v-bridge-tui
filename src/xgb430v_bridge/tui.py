@@ -17,6 +17,7 @@ from rich.table import Table
 from xgb430v_bridge import __version__
 from xgb430v_bridge.backup import BackupCredentials, BackupError
 from xgb430v_bridge.client import AuthError, RouterError, XGB430vClient, discover_router_ip
+from xgb430v_bridge.i18n import LANG_LABELS, get_language, set_language, t
 from xgb430v_bridge.operations import (
     ETH_PORT_LABELS,
     RouterStatus,
@@ -38,9 +39,9 @@ console = Console()
 
 def _flag_badge(val: str, *, bad_when_on: bool = True) -> str:
     if val == "1":
-        return "[bold red]ENABLED[/bold red]" if bad_when_on else "[green]ENABLED[/green]"
+        return f"[bold red]{t('enabled')}[/bold red]" if bad_when_on else f"[green]{t('enabled')}[/green]"
     if val == "0":
-        return "[green]disabled[/green]" if bad_when_on else "[yellow]disabled[/yellow]"
+        return f"[green]{t('disabled')}[/green]" if bad_when_on else f"[yellow]{t('disabled')}[/yellow]"
     return f"[dim]{val or 'n/a'}[/dim]"
 
 
@@ -89,7 +90,7 @@ def _remote_is_locked(status: RouterStatus) -> bool:
 
 
 def render_simple_status(status: RouterStatus) -> None:
-    """Render a jargon-free, plain-English overview for everyday users."""
+    """Render a jargon-free overview for everyday users in the active locale."""
     br = _active_bridge_wan(status)
     ppp_on = _active_pppoe_wan(status)
     voip = _voip_wan(status)
@@ -102,56 +103,59 @@ def render_simple_status(status: RouterStatus) -> None:
     grid.add_column(style="bold cyan")
     grid.add_column()
 
-    grid.add_row("Router", f"TP-Link {status.model or 'XGB430v'} ({status.firmware_version or '?'})")
+    grid.add_row(
+        t("overview_router"),
+        f"TP-Link {status.model or 'XGB430v'} ({status.firmware_version or '?'})",
+    )
 
     if br and not ppp_on:
         port_id = br.get("boundTSEthList", "")
-        port_desc = labels.get(port_id, port_id or "all LAN ports")
-        grid.add_row("Mode", f"[bold green]✓ Bridge Mode active[/bold green] ({port_desc})")
+        port_desc = labels.get(port_id, port_id or t("all_lan_ports"))
+        grid.add_row(
+            t("overview_mode"),
+            f"[bold green]{t('mode_bridge_active')}[/bold green] ({port_desc})",
+        )
     elif br and ppp_on:
         grid.add_row(
-            "Mode",
-            "[bold yellow]! Bridge exists, but DIGI PPPoE is still on[/bold yellow]",
+            t("overview_mode"),
+            f"[bold yellow]{t('mode_bridge_and_pppoe')}[/bold yellow]",
         )
     else:
-        grid.add_row("Mode", "[yellow]Routed Mode (stock DIGI)[/yellow]")
+        grid.add_row(t("overview_mode"), f"[yellow]{t('mode_routed_stock')}[/yellow]")
 
     grid.add_row(
-        "Auto-Reset Guard",
-        "[green]✓ Protected (DIGI TR-069 off)[/green]"
+        t("overview_guard"),
+        f"[green]{t('guard_protected')}[/green]"
         if cwmp_off
-        else "[bold red]✗ Exposed (DIGI TR-069 on — can revert bridge)[/bold red]",
+        else f"[bold red]{t('guard_exposed')}[/bold red]",
     )
 
     if voip:
         grid.add_row(
-            "DIGI Landline",
-            f"[green]✓ Separate VLAN {voip.get('vlanID', '2')} (untouched by bridge)[/green]",
+            t("overview_landline"),
+            f"[green]{t('landline_separate', vlan=voip.get('vlanID', '2'))}[/green]",
         )
 
     grid.add_row(
-        "Remote Access",
-        "[green]✓ Blocked (remote web, Telnet & SSH off)[/green]"
+        t("overview_remote"),
+        f"[green]{t('remote_blocked')}[/green]"
         if remote_off
-        else "[yellow]! Remote web or Telnet/SSH open[/yellow]",
+        else f"[yellow]{t('remote_open')}[/yellow]",
     )
 
     grid.add_row(
-        "DIGI Wi-Fi",
-        f"On ({', '.join(wifi_on)})" if wifi_on else "[green]✓ Off[/green]",
+        t("overview_wifi"),
+        t("wifi_on", bands=", ".join(wifi_on)) if wifi_on else f"[green]{t('wifi_off')}[/green]",
     )
 
     if status.lan_ip == "192.168.1.1":
-        grid.add_row(
-            "Management IP",
-            "[yellow]192.168.1.1 (may clash with your own router)[/yellow]",
-        )
+        grid.add_row(t("overview_mgmt_ip"), f"[yellow]{t('mgmt_ip_clash')}[/yellow]")
     else:
-        grid.add_row("Management IP", f"[green]{status.lan_ip or 'unknown'}[/green]")
+        grid.add_row(t("overview_mgmt_ip"), f"[green]{status.lan_ip or t('unknown')}[/green]")
 
     ready = cwmp_off and bool(br) and not ppp_on
     border = "green" if ready else "cyan"
-    title = "Router Overview — Bridge Ready" if ready else "Router Overview"
+    title = t("title_overview_ready") if ready else t("title_overview")
     console.print(Panel(grid, title=title, border_style=border))
 
 
@@ -161,21 +165,24 @@ def render_status(status: RouterStatus, *, show_gpon_sn: bool = False) -> None:
     info = Table.grid(padding=(0, 2))
     info.add_column(style="bold cyan")
     info.add_column()
-    info.add_row("Model", f"{status.model} ({status.hardware_version})")
-    info.add_row("Firmware", status.firmware_version or "unknown")
-    info.add_row("LAN IP", f"{status.lan_ip} / {status.lan_mask}" if status.lan_ip else "unknown")
+    info.add_row(t("tech_model"), f"{status.model} ({status.hardware_version})")
+    info.add_row(t("tech_firmware"), status.firmware_version or t("unknown"))
+    info.add_row(
+        t("tech_lan_ip"),
+        f"{status.lan_ip} / {status.lan_mask}" if status.lan_ip else t("unknown"),
+    )
     gpon_display = (
         status.gpon_sn
         if (show_gpon_sn and status.gpon_sn)
-        else ("[dim](present — use Backup & Credentials to view)[/dim]" if status.gpon_sn else "n/a")
+        else (f"[dim]{t('tech_gpon_present')}[/dim]" if status.gpon_sn else "n/a")
     )
     info.add_row("GPON SN", gpon_display)
     info.add_row(
         "TR-069 / CWMP",
-        f"{_flag_badge(status.cwmp_enabled)} (ACS URL set: {status.acs_url_set})",
+        f"{_flag_badge(status.cwmp_enabled)} (ACS URL: {status.acs_url_set})",
     )
     info.add_row(
-        "Remote Web",
+        t("tech_remote_web"),
         f"HTTP: {_flag_badge(status.http_remote_enabled)} | "
         f"HTTPS: {_flag_badge(status.https_remote_enabled)}",
     )
@@ -186,18 +193,18 @@ def render_status(status: RouterStatus, *, show_gpon_sn: bool = False) -> None:
         f"SSH L/R: {_flag_badge(status.ssh_local_enabled)} / "
         f"{_flag_badge(status.ssh_remote_enabled)}",
     )
-    console.print(Panel(info, title="Technical Router Status", border_style="cyan"))
+    console.print(Panel(info, title=t("tech_title"), border_style="cyan"))
 
-    wan_table = Table(title="WAN Interfaces (DEV2_ADT_WAN)", show_lines=False)
-    wan_table.add_column("Name", style="bold", no_wrap=True)
-    wan_table.add_column("Mode", no_wrap=True)
-    wan_table.add_column("Type", no_wrap=True)
-    wan_table.add_column("Service", no_wrap=True)
-    wan_table.add_column("VLAN", no_wrap=True)
-    wan_table.add_column("En", no_wrap=True)
-    wan_table.add_column("Status", no_wrap=True)
-    wan_table.add_column("Bound Port")
-    wan_table.add_column("NoDHCP", no_wrap=True)
+    wan_table = Table(title=t("tech_wan_table"), show_lines=False)
+    wan_table.add_column(t("col_name"), style="bold", no_wrap=True)
+    wan_table.add_column(t("col_mode"), no_wrap=True)
+    wan_table.add_column(t("col_type"), no_wrap=True)
+    wan_table.add_column(t("col_service"), no_wrap=True)
+    wan_table.add_column(t("col_vlan"), no_wrap=True)
+    wan_table.add_column(t("col_en"), no_wrap=True)
+    wan_table.add_column(t("col_status"), no_wrap=True)
+    wan_table.add_column(t("col_bound_port"))
+    wan_table.add_column(t("col_nodhcp"), no_wrap=True)
     for w in status.wans:
         if w["accessMode"] == "USB":
             continue
@@ -237,12 +244,12 @@ def render_credentials(
             return "-"
         return s if reveal else ("*" * min(len(s), 12))
 
-    table = Table(title="Extracted Router & ONT Credentials (in memory)")
-    table.add_column("Category", style="bold cyan")
-    table.add_column("Username / Key")
-    table.add_column("Password / Value")
+    table = Table(title=t("creds_title"))
+    table.add_column(t("creds_col_category"), style="bold cyan")
+    table.add_column(t("creds_col_user"))
+    table.add_column(t("creds_col_pass"))
     for acc in creds.accounts:
-        table.add_row("Router Account", acc.username, mask(acc.password))
+        table.add_row(t("creds_router_account"), acc.username, mask(acc.password))
     for ppp in creds.pppoe:
         table.add_row("DIGI PPPoE", ppp.username, mask(ppp.password))
     for sip in creds.sip:
@@ -250,16 +257,16 @@ def render_credentials(
 
     gpon_sn = creds.gpon_sn or (status.gpon_sn if status else "")
     if gpon_sn:
-        table.add_row("GPON Serial", "SN (for own ONT)", mask(gpon_sn))
+        table.add_row(t("creds_gpon_serial"), t("creds_gpon_sn_key"), mask(gpon_sn))
     if creds.gpon_password:
-        table.add_row("GPON PLOAM", "Password", mask(creds.gpon_password))
+        table.add_row("GPON PLOAM", t("creds_password_key"), mask(creds.gpon_password))
     elif gpon_sn:
-        table.add_row("GPON PLOAM", "Password", "(empty)")
+        table.add_row("GPON PLOAM", t("creds_password_key"), t("creds_empty"))
     if status:
         vlan_id, vlan_pr = _detect_pon_internet_vlan(status)
-        table.add_row("Internet VLAN", "802.1Q / Priority", f"{vlan_id} / {vlan_pr}")
+        table.add_row(t("creds_internet_vlan"), t("creds_vlan_key"), f"{vlan_id} / {vlan_pr}")
         if status.olt_mode:
-            table.add_row("GPON OLT Mode", "oltMode", status.olt_mode)
+            table.add_row(t("creds_olt_mode"), "oltMode", status.olt_mode)
     console.print(table)
 
 
@@ -277,7 +284,7 @@ def _generate_strong_password(length: int = 18) -> str:
 def _confirm_actions(title: str, actions: list[str]) -> bool:
     body = "\n".join(f"• {a}" for a in actions)
     console.print(Panel(body, title=title, border_style="yellow"))
-    return bool(questionary.confirm("Apply these changes to the router?", default=False).ask())
+    return bool(questionary.confirm(t("confirm_apply"), default=False).ask())
 
 
 def _ask_disable_wifi_safely(
@@ -288,33 +295,32 @@ def _ask_disable_wifi_safely(
     """Prompt for Wi-Fi disable with a self-lockout guardrail when no wired mgmt link is Up."""
     wifi_on = [wf["band"] for wf in status.wifi_bands if str(wf.get("primaryEnable")) == "1"]
     if not wifi_on:
-        console.print("[green]✓ DIGI Wi-Fi radios already off.[/green]")
+        console.print(f"[green]{t('wifi_already_off')}[/green]")
         return False
 
+    bands_str = ", ".join(wifi_on)
     mgmt_ports = active_mgmt_lan_ports(status, exclude_eth=bridged_eth)
     if mgmt_ports:
         return bool(
             questionary.confirm(
-                f"Turn off DIGI Wi-Fi ({', '.join(wifi_on)})? "
-                f"(Wired management detected on {', '.join(mgmt_ports)} — safe to disable)",
+                t("confirm_wifi_off_safe", bands=bands_str, ports=", ".join(mgmt_ports)),
                 default=True,
             ).ask()
         )
 
     console.print(
-        "[yellow]⚠ No wired management cable detected on LAN1-LAN4.[/yellow] "
-        "Turning off DIGI Wi-Fi now will disconnect you until you plug into LAN1-LAN4."
+        f"[yellow]{t('wifi_no_wired_warn')}[/yellow] {t('wifi_no_wired_detail')}"
     )
     want_off = bool(
         questionary.confirm(
-            f"Still turn off DIGI Wi-Fi ({', '.join(wifi_on)})?",
+            t("confirm_wifi_off_still", bands=bands_str),
             default=False,
         ).ask()
     )
     if want_off:
         return bool(
             questionary.confirm(
-                "Confirm: disconnect DIGI Wi-Fi even though no wired LAN1-LAN4 cable is Up?",
+                t("confirm_wifi_off_final"),
                 default=False,
             ).ask()
         )
@@ -329,18 +335,18 @@ def _show_pppoe_card(creds: BackupCredentials | None, *, heading: str) -> None:
     if ppp_pwd:
         reveal_pwd = bool(
             questionary.confirm(
-                "Show DIGI PPPoE password now so you can copy it into your own router?",
+                t("confirm_show_pppoe_pwd"),
                 default=False,
             ).ask()
         )
     tbl = Table(show_header=False, box=None, padding=(0, 2))
     tbl.add_column(style="bold cyan")
     tbl.add_column()
-    tbl.add_row("Protocol", "PPPoE (untagged — do NOT set a VLAN tag on your router)")
-    tbl.add_row("Username", ppp_user or "(run Backup & Credentials to view)")
+    tbl.add_row(t("pppoe_proto"), t("pppoe_proto_val"))
+    tbl.add_row(t("pppoe_user"), ppp_user or t("pppoe_user_fallback"))
     if ppp_pwd:
-        tbl.add_row("Password", ppp_pwd if reveal_pwd else "*" * min(len(ppp_pwd), 12))
-    tbl.add_row("MTU / IPv6", "1492  |  DHCPv6-PD (/56)")
+        tbl.add_row(t("pppoe_pass"), ppp_pwd if reveal_pwd else "*" * min(len(ppp_pwd), 12))
+    tbl.add_row(t("pppoe_mtu_ipv6"), "1492  |  DHCPv6-PD (/56)")
     console.print(tbl)
 
 
@@ -355,58 +361,58 @@ def _run_post_setup_walkthrough(
     pppoe_already_shown: bool = False,
 ) -> None:
     """Short walkthrough: auto-verify physical links via DEV2_ETH_INTF; only ask what can't be sensed."""
-    port_desc = port_labels.get(bound_eth, bound_eth or "any LAN port")
+    port_desc = port_labels.get(bound_eth, bound_eth or t("any_lan_port"))
     live_status = fetch_status(client) if can_query_router else None
 
-    console.print("\n[bold cyan]Final checks for your own router[/bold cyan]\n")
+    console.print(f"\n[bold cyan]{t('final_checks_title')}[/bold cyan]\n")
 
     # 1. WAN cable: verify deterministically via DEV2_ETH_INTF when possible
     if live_status and bound_eth:
         link = eth_port_status(live_status, bound_eth)
         if link and link.lower() == "up":
-            console.print(f"[green]✓ WAN cable detected:[/green] DIGI {port_desc} is Up.")
+            console.print(
+                f"[green]{t('wan_cable_up')}[/green] {t('wan_cable_is_up', port=port_desc)}"
+            )
         else:
             console.print(
-                f"[yellow]! No link on DIGI {port_desc}.[/yellow] "
-                "Plug it into your router's WAN port."
+                f"[yellow]{t('wan_cable_missing', port=port_desc)}[/yellow] {t('wan_cable_plug_in')}"
             )
-            while questionary.confirm("Re-check WAN cable now?", default=True).ask():
+            while questionary.confirm(t("confirm_recheck_wan"), default=True).ask():
                 live_status = fetch_status(client)
                 if (eth_port_status(live_status, bound_eth) or "").lower() == "up":
-                    console.print(f"[green]✓ WAN cable detected:[/green] DIGI {port_desc} is Up.")
+                    console.print(
+                        f"[green]{t('wan_cable_up')}[/green] {t('wan_cable_is_up', port=port_desc)}"
+                    )
                     break
-                console.print(f"[yellow]Still no link on DIGI {port_desc}.[/yellow]")
+                console.print(f"[yellow]{t('wan_cable_still_down', port=port_desc)}[/yellow]")
     else:
         console.print(
-            f"[bold]WAN cable:[/bold] DIGI [cyan]{port_desc}[/cyan] -> your router's WAN port."
+            f"[bold]{t('wan_cable_label')}[/bold] {t('wan_cable_arrow', port=port_desc)}"
         )
 
     # 2. PPPoE credentials (only if not already shown before cutover)
     if not pppoe_already_shown:
-        _show_pppoe_card(creds, heading="PPPoE settings for your router")
+        _show_pppoe_card(creds, heading=t("pppoe_heading_after"))
 
     # 3. Management cable: verify deterministically via DEV2_ETH_INTF
     if live_status and bound_eth:
         mgmt_ports = active_mgmt_lan_ports(live_status, exclude_eth=bound_eth)
         if mgmt_ports:
             console.print(
-                f"\n[green]✓ Management link detected:[/green] DIGI {', '.join(mgmt_ports)} Up "
-                f"-> [cyan]http://{mgmt_ip}/[/cyan]"
+                f"\n[green]{t('mgmt_link_detected')}[/green] "
+                f"{t('mgmt_link_ports_up', ports=', '.join(mgmt_ports), ip=mgmt_ip)}"
             )
         else:
             want_mgmt = bool(
                 questionary.confirm(
-                    f"\nWant wired access to http://{mgmt_ip}/ from your own Wi-Fi?",
+                    t("confirm_want_mgmt", ip=mgmt_ip),
                     default=False,
                 ).ask()
             )
             if want_mgmt:
                 prefix = ".".join(mgmt_ip.split(".")[:3]) if mgmt_ip.count(".") == 3 else "192.168.200"
-                console.print(
-                    f"  1. Patch cable: DIGI [cyan]LAN1-LAN4[/cyan] -> spare port on your router.\n"
-                    f"  2. Set that port to static [cyan]{prefix}.2/24[/cyan] (NAT on, no gateway)."
-                )
-    console.print("\n[bold green]✓ All done![/bold green]")
+                console.print(f"{t('mgmt_step_1')}\n{t('mgmt_step_2', prefix=prefix)}")
+    console.print(f"\n[bold green]{t('all_done')}[/bold green]")
 
 
 def _save_setup_summary(path: Path, *, port_desc: str, mgmt_ip: str, ppp_user: str) -> None:
@@ -434,15 +440,15 @@ def _run_guided_wizard(
     labels = status.eth_port_labels or ETH_PORT_LABELS
     voip = _voip_wan(status)
 
-    note = f"Auto-detected fibre Internet VLAN {vlan_id}."
+    note = t("wizard_detected_vlan", vlan=vlan_id)
     if voip:
-        note += f" DIGI landline VoIP (VLAN {voip.get('vlanID', '2')}) will NOT be touched."
-    console.print(Panel(note, title="Guided Bridge Setup", border_style="cyan"))
+        note += t("wizard_voip_untouched", vlan=voip.get("vlanID", "2"))
+    console.print(Panel(note, title=t("wizard_title"), border_style="cyan"))
 
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     do_backup = bool(
         questionary.confirm(
-            f"Save a private backup of current settings (./xgb430v-backup-{ts}.bin)?",
+            t("confirm_save_backup", ts=ts),
             default=True,
         ).ask()
     )
@@ -452,13 +458,13 @@ def _run_guided_wizard(
     if existing_br and existing_br.get("boundTSEthList"):
         port_choice = existing_br["boundTSEthList"]
         console.print(
-            f"[green]✓ Bridge port already configured:[/green] "
+            f"[green]{t('bridge_port_existing')}[/green] "
             f"{labels.get(port_choice, port_choice)}"
         )
     else:
         def _port_label(eth_id: str, base: str) -> str:
             st = eth_port_status(status, eth_id)
-            return f"{base} [link Up]" if (st and st.lower() == "up") else base
+            return t("port_link_up", base=base) if (st and st.lower() == "up") else base
 
         ordered_ids = [status.default_bridge_eth] + [
             k for k in labels if k != status.default_bridge_eth
@@ -468,9 +474,9 @@ def _run_guided_wizard(
             for eth_id in ordered_ids
             if eth_id in labels
         ]
-        choices.append(questionary.Choice("All LAN ports (full-LAN bridge)", value=""))
+        choices.append(questionary.Choice(t("port_all_lan"), value=""))
         port_choice = questionary.select(
-            "Which port connects to your own router's WAN?",
+            t("prompt_bridge_port"),
             choices=choices,
         ).ask()
         if port_choice is None:
@@ -483,7 +489,7 @@ def _run_guided_wizard(
     if client.username == "admin" and status.admin_default_pwd != "0":
         do_rotate = bool(
             questionary.confirm(
-                "Replace the default DIGI `admin` password with one only you know?",
+                t("confirm_replace_admin"),
                 default=True,
             ).ask()
         )
@@ -491,25 +497,23 @@ def _run_guided_wizard(
             new_admin_pwd = _generate_strong_password(18)
             console.print(
                 Panel(
-                    f"Username: [bold]admin[/bold]\n"
-                    f"New Password: [bold yellow]{new_admin_pwd}[/bold yellow]",
-                    title="Save this password in your password manager NOW",
+                    f"{t('label_username')} [bold]admin[/bold]\n"
+                    f"{t('label_new_password')} [bold yellow]{new_admin_pwd}[/bold yellow]",
+                    title=t("panel_save_pwd_now"),
                     border_style="yellow",
                 )
             )
             saved = bool(
                 questionary.confirm(
-                    "Confirm you have saved this new `admin` password:", default=False
+                    t("confirm_saved_admin"), default=False
                 ).ask()
             )
             if not saved:
-                console.print(
-                    "[yellow]Skipping `admin` password rotation (not confirmed saved).[/yellow]"
-                )
+                console.print(f"[yellow]{t('skip_admin_rotate')}[/yellow]")
                 do_rotate = False
                 new_admin_pwd = ""
     elif client.username == "admin" and status.admin_default_pwd == "0":
-        console.print("[green]✓ `admin` password already rotated from default.[/green]")
+        console.print(f"[green]{t('admin_already_rotated')}[/green]")
 
     default_move_ip = status.lan_ip == "192.168.1.1"
     do_lan_ip = False
@@ -517,8 +521,7 @@ def _run_guided_wizard(
     if default_move_ip:
         do_lan_ip = bool(
             questionary.confirm(
-                "Move DIGI management IP from 192.168.1.1 to 192.168.200.1 "
-                "(avoids clash with your own router on 192.168.1.1)?",
+                t("confirm_move_lan_ip"),
                 default=True,
             ).ask()
         )
@@ -529,7 +532,7 @@ def _run_guided_wizard(
     svc_type = "Others" if port_choice else "Internet"
     plan: list[str] = []
     if backup_path:
-        plan.append(f"Save private encrypted backup (0600) -> {backup_path}")
+        plan.append(t("plan_save_backup", path=backup_path))
     plan.extend(
         enable_bridge(
             client,
@@ -552,34 +555,31 @@ def _run_guided_wizard(
         )
     )
     if do_rotate:
-        plan.append("Rotate `admin` password and re-verify login")
+        plan.append(t("plan_rotate_admin"))
     if do_lan_ip and target_lan_ip != status.lan_ip:
         plan.extend(change_lan_ip(client, new_ip=target_lan_ip, dry_run=True))
 
-    if not _confirm_actions("Bridge Setup Plan", plan):
-        console.print("[yellow]Cancelled — no changes made.[/yellow]")
+    if not _confirm_actions(t("plan_bridge_title"), plan):
+        console.print(f"[yellow]{t('cancelled_no_changes')}[/yellow]")
         return active_password, cached_creds, False
 
     # Step 1: Backup FIRST (while internet & connection are still untouched)
     if backup_path or cached_creds is None:
-        with console.status("Saving backup & reading PPPoE credentials..."):
+        with console.status(t("status_saving_backup")):
             _, _, cached_creds = download_and_decrypt_backup(client, save_path=backup_path)
         if backup_path:
-            console.print(f"[green]✓ Backup saved (0600): {backup_path}[/green]")
+            console.print(f"[green]{t('backup_saved', path=backup_path)}[/green]")
 
     # Show PPPoE details BEFORE cutting DIGI's PPPoE so the user has them ready
     pppoe_shown = False
     if _active_pppoe_wan(status) and cached_creds and cached_creds.pppoe:
-        _show_pppoe_card(
-            cached_creds,
-            heading="Copy your DIGI PPPoE settings BEFORE switching to Bridge Mode",
-        )
-        if not questionary.confirm("Ready to switch the DIGI router to Bridge Mode now?", default=True).ask():
-            console.print("[yellow]Stopped before switching WAN — your backup is saved.[/yellow]")
+        _show_pppoe_card(cached_creds, heading=t("pppoe_heading_before"))
+        if not questionary.confirm(t("confirm_switch_now"), default=True).ask():
+            console.print(f"[yellow]{t('stopped_before_wan')}[/yellow]")
             return active_password, cached_creds, False
         pppoe_shown = True
 
-    with console.status("Disabling TR-069 and enabling GPON Bridge Mode..."):
+    with console.status(t("status_enabling_bridge")):
         enable_bridge(
             client,
             vlan_id=vlan_id,
@@ -589,9 +589,9 @@ def _run_guided_wizard(
             disable_cwmp=True,
             dry_run=False,
         )
-    console.print("[green]✓ TR-069 disabled & GPON Bridge Mode active[/green]")
+    console.print(f"[green]{t('done_bridge_active')}[/green]")
 
-    with console.status("Applying security hardening..."):
+    with console.status(t("status_applying_hardening")):
         harden_router(
             client,
             disable_remote_http=True,
@@ -600,10 +600,10 @@ def _run_guided_wizard(
             disable_wifi=disable_wifi,
             dry_run=False,
         )
-    console.print("[green]✓ Remote access & CLI disabled[/green]")
+    console.print(f"[green]{t('done_remote_disabled')}[/green]")
 
     if do_rotate and new_admin_pwd:
-        with console.status("Rotating `admin` password and verifying login..."):
+        with console.status(t("status_rotating_admin")):
             rotate_password(
                 client,
                 username="admin",
@@ -612,7 +612,7 @@ def _run_guided_wizard(
             )
             client.login("admin", new_admin_pwd)
             active_password = new_admin_pwd
-        console.print("[green]✓ `admin` password rotated and verified[/green]")
+        console.print(f"[green]{t('done_admin_rotated')}[/green]")
 
     lan_changed = False
     if do_lan_ip and target_lan_ip != status.lan_ip:
@@ -620,15 +620,15 @@ def _run_guided_wizard(
         ppp_u = cached_creds.pppoe[0].username if (cached_creds and cached_creds.pppoe) else ""
         _save_setup_summary(
             summary_path,
-            port_desc=labels.get(port_choice, port_choice or "all LAN ports"),
+            port_desc=labels.get(port_choice, port_choice or t("all_lan_ports")),
             mgmt_ip=target_lan_ip,
             ppp_user=ppp_u,
         )
-        console.print(f"[green]✓ Saved setup summary (no passwords) -> {summary_path}[/green]")
-        with console.status(f"Moving DIGI LAN IP to {target_lan_ip}..."):
+        console.print(f"[green]{t('summary_saved', path=summary_path)}[/green]")
+        with console.status(t("status_moving_lan_ip", ip=target_lan_ip)):
             change_lan_ip(client, new_ip=target_lan_ip, dry_run=False)
         lan_changed = True
-        console.print(f"[green]✓ LAN IP moved -> http://{target_lan_ip}/[/green]")
+        console.print(f"[green]{t('done_lan_ip_moved', ip=target_lan_ip)}[/green]")
 
     if not lan_changed:
         render_simple_status(fetch_status(client))
@@ -660,7 +660,7 @@ def _run_security_hardening(
     )
 
     if not remote_open:
-        console.print("[green]✓ Remote HTTP/HTTPS, Telnet & SSH already disabled.[/green]")
+        console.print(f"[green]{t('remote_already_disabled')}[/green]")
 
     disable_wifi = _ask_disable_wifi_safely(status, bridged_eth=bridged_eth)
 
@@ -669,34 +669,34 @@ def _run_security_hardening(
     if client.username == "admin":
         default_rotate = status.admin_default_pwd != "0"
         prompt = (
-            "Replace default DIGI `admin` password?"
+            t("confirm_replace_default_admin")
             if default_rotate
-            else "Rotate `admin` password?"
+            else t("confirm_rotate_admin")
         )
         do_rotate = bool(questionary.confirm(prompt, default=default_rotate).ask())
         if do_rotate:
             mode = questionary.select(
-                "New `admin` password:",
+                t("prompt_new_admin_mode"),
                 choices=[
-                    questionary.Choice("Generate strong 18-char password", value="gen"),
-                    questionary.Choice("Enter my own password", value="manual"),
+                    questionary.Choice(t("choice_gen_pwd"), value="gen"),
+                    questionary.Choice(t("choice_manual_pwd"), value="manual"),
                 ],
             ).ask()
             if mode == "gen":
                 new_pwd = _generate_strong_password(18)
                 console.print(
                     Panel(
-                        f"Username: [bold]admin[/bold]\n"
-                        f"New Password: [bold yellow]{new_pwd}[/bold yellow]",
-                        title="Save this password NOW before continuing",
+                        f"{t('label_username')} [bold]admin[/bold]\n"
+                        f"{t('label_new_password')} [bold yellow]{new_pwd}[/bold yellow]",
+                        title=t("panel_save_before_continue"),
                         border_style="yellow",
                     )
                 )
             elif mode == "manual":
-                new_pwd = questionary.password("Enter new `admin` password:").ask() or ""
-                confirm_pwd = questionary.password("Confirm new `admin` password:").ask() or ""
+                new_pwd = questionary.password(t("prompt_enter_new_admin")).ask() or ""
+                confirm_pwd = questionary.password(t("prompt_confirm_new_admin")).ask() or ""
                 if new_pwd != confirm_pwd:
-                    console.print("[red]Passwords did not match — skipping rotation.[/red]")
+                    console.print(f"[red]{t('pwds_mismatch')}[/red]")
                     do_rotate = False
                     new_pwd = ""
             else:
@@ -706,13 +706,11 @@ def _run_security_hardening(
                 validate_router_password(new_pwd, active_password)
                 saved = bool(
                     questionary.confirm(
-                        "Confirm you have saved this new `admin` password:", default=False
+                        t("confirm_saved_admin"), default=False
                     ).ask()
                 )
                 if not saved:
-                    console.print(
-                        "[yellow]Skipping password rotation (not confirmed saved).[/yellow]"
-                    )
+                    console.print(f"[yellow]{t('skip_admin_rotate')}[/yellow]")
                     do_rotate = False
                     new_pwd = ""
 
@@ -729,18 +727,18 @@ def _run_security_hardening(
             )
         )
     if do_rotate:
-        plan.append("Rotate `admin` password via /cgi/auth and verify new login")
+        plan.append(t("plan_rotate_admin_auth"))
 
     if not plan:
-        console.print("[green]Nothing left to harden.[/green]")
+        console.print(f"[green]{t('nothing_to_harden')}[/green]")
         return active_password
 
-    if not _confirm_actions("Security & Hardening Plan", plan):
-        console.print("[yellow]Cancelled — no changes made.[/yellow]")
+    if not _confirm_actions(t("plan_hardening_title"), plan):
+        console.print(f"[yellow]{t('cancelled_no_changes')}[/yellow]")
         return active_password
 
     if remote_open or disable_wifi:
-        with console.status("Applying hardening settings..."):
+        with console.status(t("status_applying_hardening")):
             harden_router(
                 client,
                 disable_remote_http=remote_open,
@@ -750,7 +748,7 @@ def _run_security_hardening(
                 dry_run=False,
             )
     if do_rotate and new_pwd:
-        with console.status("Rotating `admin` password and verifying login..."):
+        with console.status(t("status_rotating_admin")):
             rotate_password(
                 client,
                 username="admin",
@@ -760,7 +758,7 @@ def _run_security_hardening(
             client.login("admin", new_pwd)
             active_password = new_pwd
 
-    console.print("[bold green]✓ Security hardening applied.[/bold green]")
+    console.print(f"[bold green]{t('done_hardening_applied')}[/bold green]")
     render_simple_status(fetch_status(client))
     return active_password
 
@@ -770,27 +768,25 @@ def run_tui(default_host: str | None = None) -> int:
     console.print(
         Panel.fit(
             f"[bold cyan]xgb430v-bridge-tui[/bold cyan] v{__version__}\n"
-            "GPON Bridge Mode & hardening for DIGI Spain TP-Link XGB430v / XGB430v Pro\n"
-            "[dim]No browser extension or hardware modification required.[/dim]",
+            f"{t('banner_subtitle')}\n"
+            f"[dim]{t('banner_note')}[/dim]",
             border_style="cyan",
         )
     )
 
     host = default_host
     if not host:
-        with console.status("Looking for DIGI router on 192.168.1.1 / 192.168.200.1..."):
+        with console.status(t("discover_searching")):
             detected = discover_router_ip()
         if detected:
-            console.print(f"[green]✓ Found TP-Link GDPR router at {detected}[/green]")
+            console.print(f"[green]{t('discover_found', host=detected)}[/green]")
             host = detected
         else:
-            host = questionary.text("Router IP address:", default="192.168.1.1").ask()
+            host = questionary.text(t("prompt_router_ip"), default="192.168.1.1").ask()
             if not host:
                 return 0
 
-    password = questionary.password(
-        "Router password (from the sticker on the router, or your admin password):"
-    ).ask()
+    password = questionary.password(t("prompt_router_pwd")).ask()
     if password is None:
         return 0
 
@@ -799,43 +795,45 @@ def run_tui(default_host: str | None = None) -> int:
 
     with XGB430vClient(host) as client:
         try:
-            with console.status(f"Connecting to {host}..."):
+            with console.status(t("connecting", host=host)):
                 active_password, cached_creds = smart_login(client, password)
         except (AuthError, BackupError, RouterError, httpx.HTTPError, OSError) as exc:
-            console.print(f"[bold red]Connection / login failed:[/bold red] {exc}")
+            console.print(f"[bold red]{t('login_failed')}[/bold red] {exc}")
             return 1
 
         console.print(
-            f"[bold green]✓ Connected to {client.base_url} as `{client.username}`[/bold green]"
+            f"[bold green]{t('connected_as', url=client.base_url, user=client.username)}[/bold green]"
         )
 
         render_simple_status(fetch_status(client))
 
         while True:
             action = questionary.select(
-                "\nWhat would you like to do?",
+                t("menu_prompt"),
                 choices=[
-                    questionary.Choice("Set up Bridge Mode (Guided)", value="wizard"),
-                    questionary.Choice("Security & Hardening", value="harden"),
-                    questionary.Choice("Backup & Credentials", value="backup"),
-                    questionary.Choice("Revert to Routed Mode", value="revert"),
-                    questionary.Choice("Advanced Tools  ›", value="advanced"),
-                    questionary.Choice("Exit", value="exit"),
+                    questionary.Choice(t("menu_wizard"), value="wizard"),
+                    questionary.Choice(t("menu_harden"), value="harden"),
+                    questionary.Choice(t("menu_backup"), value="backup"),
+                    questionary.Choice(t("menu_revert"), value="revert"),
+                    questionary.Choice(t("menu_advanced"), value="advanced"),
+                    questionary.Choice(t("menu_exit"), value="exit"),
                 ],
             ).ask()
 
             if not action or action == "exit":
-                console.print("[cyan]Logging out cleanly...[/cyan]")
+                console.print(f"[cyan]{t('logging_out')}[/cyan]")
                 break
 
             if action == "advanced":
+                cur_lang = LANG_LABELS.get(get_language(), get_language())
                 action = questionary.select(
-                    "Advanced Tools:",
+                    t("adv_prompt"),
                     choices=[
-                        questionary.Choice("Technical Status (WAN / TR-181 table)", value="tech"),
-                        questionary.Choice("Change LAN IP", value="lan_ip"),
-                        questionary.Choice("Refresh overview", value="status"),
-                        questionary.Choice("‹ Back", value="back"),
+                        questionary.Choice(t("adv_tech"), value="tech"),
+                        questionary.Choice(t("adv_lan_ip"), value="lan_ip"),
+                        questionary.Choice(t("adv_refresh"), value="status"),
+                        questionary.Choice(t("adv_lang", lang=cur_lang), value="lang"),
+                        questionary.Choice(t("adv_back"), value="back"),
                     ],
                 ).ask()
                 if not action or action == "back":
@@ -855,29 +853,47 @@ def run_tui(default_host: str | None = None) -> int:
                 elif action == "tech":
                     render_status(fetch_status(client))
 
+                elif action == "lang":
+                    chosen = questionary.select(
+                        t("prompt_language"),
+                        choices=[
+                            questionary.Choice("English", value="en"),
+                            questionary.Choice("Català", value="ca"),
+                            questionary.Choice("Español", value="es"),
+                        ],
+                    ).ask()
+                    if chosen:
+                        set_language(chosen)
+                        console.print(
+                            f"[green]{t('lang_updated', lang=LANG_LABELS[chosen])}[/green]"
+                        )
+                        render_simple_status(fetch_status(client))
+
                 elif action == "backup":
                     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
                     save_file = questionary.confirm(
-                        "Save raw encrypted `_backupcfg.bin` to disk?", default=True
+                        t("confirm_save_raw_backup"), default=True
                     ).ask()
                     save_path: Path | None = None
                     if save_file:
                         path_str = questionary.text(
-                            "Backup output path:",
+                            t("prompt_backup_path"),
                             default=f"./xgb430v-backup-{ts}.bin",
                         ).ask()
                         if path_str:
                             save_path = Path(path_str).expanduser()
 
-                    with console.status("Downloading and decrypting backup..."):
+                    with console.status(t("status_downloading_backup")):
                         _, _, creds = download_and_decrypt_backup(client, save_path=save_path)
                         cached_creds = creds
                         st = fetch_status(client)
                     if save_path:
-                        console.print(f"[green]Saved encrypted backup (0600): {save_path}[/green]")
+                        console.print(
+                            f"[green]{t('saved_encrypted_backup', path=save_path)}[/green]"
+                        )
                     reveal = bool(
                         questionary.confirm(
-                            "Reveal plaintext credentials in this terminal?", default=False
+                            t("confirm_reveal_creds"), default=False
                         ).ask()
                     )
                     render_credentials(creds, reveal=reveal, status=st)
@@ -886,19 +902,15 @@ def run_tui(default_host: str | None = None) -> int:
                     active_password = _run_security_hardening(client, active_password)
 
                 elif action == "lan_ip":
-                    new_ip = questionary.text("New LAN IP:", default="192.168.200.1").ask()
+                    new_ip = questionary.text(t("prompt_new_lan_ip"), default="192.168.200.1").ask()
                     if not new_ip:
                         continue
                     preview = change_lan_ip(client, new_ip=new_ip, dry_run=True)
-                    console.print(
-                        "[yellow]Note: changing LAN IP will drop this session until you reconnect "
-                        f"at {new_ip}.[/yellow]"
-                    )
-                    if _confirm_actions("LAN IP Change Preview", preview):
+                    console.print(f"[yellow]{t('note_lan_ip_drop', ip=new_ip)}[/yellow]")
+                    if _confirm_actions(t("plan_lan_ip_title"), preview):
                         change_lan_ip(client, new_ip=new_ip, dry_run=False)
                         console.print(
-                            f"[bold green]LAN IP change submitted. "
-                            f"Reconnect at http://{new_ip}/[/bold green]"
+                            f"[bold green]{t('lan_ip_submitted', ip=new_ip)}[/bold green]"
                         )
                         break
 
@@ -906,13 +918,13 @@ def run_tui(default_host: str | None = None) -> int:
                     st = fetch_status(client)
                     vlan_id, _ = _detect_pon_internet_vlan(st)
                     preview = revert_bridge(client, vlan_id=vlan_id, dry_run=True)
-                    if _confirm_actions("Revert to Routed Mode Preview", preview):
-                        with console.status("Reverting to routed PPPoE..."):
+                    if _confirm_actions(t("plan_revert_title"), preview):
+                        with console.status(t("status_reverting")):
                             revert_bridge(client, vlan_id=vlan_id, dry_run=False)
-                        console.print("[bold green]Reverted to routed PPPoE.[/bold green]")
+                        console.print(f"[bold green]{t('done_reverted')}[/bold green]")
                         render_simple_status(fetch_status(client))
 
             except (BackupError, RouterError, ValueError) as exc:
-                console.print(f"[bold red]Operation failed:[/bold red] {exc}")
+                console.print(f"[bold red]{t('op_failed')}[/bold red] {exc}")
 
     return 0
