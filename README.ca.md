@@ -95,6 +95,12 @@ uv run xgb430v-bridge revert                                           # reverti
 
 ---
 
+## Divulgació sobre IA
+
+L'aplicació CLI, les funcions i aquesta traducció al català han estat desenvolupades amb IA (Qwen4 35B + DeepSeek Flash 4.1 1214 + Gemini 4 Neon), però n'he auditat tot el codi. A més, li vaig dir al model «no facis cap error», així que hauria d'anar bé.
+
+---
+
 ## Crèdits i fils útils
 
 Un enorme agraïment als investigadors de la comunitat la feina dels quals ha fet possible aquesta eina:
