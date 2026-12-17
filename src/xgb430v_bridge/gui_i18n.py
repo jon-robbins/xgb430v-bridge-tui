@@ -157,8 +157,9 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "backups_group_details": "Credentials & offline tools",
         "bak_pppoe_title": "DIGI PPPoE Internet credentials",
         "bak_pppoe_overview": (
-            "Username, password, and fibre VLAN needed by your own router to dial DIGI "
-            "Internet in Bridge Mode."
+            "Username and password used by your own router to dial DIGI Internet in "
+            "Bridge Mode (without a VLAN tag); the fibre VLAN is shown for reference "
+            "if replacing the ONT."
         ),
         "bak_pppoe_tech": "PPPoE WAN · Untag on your own router when bridged",
         "bak_gpon_sip_title": "GPON optical & landline VoIP details",
@@ -455,8 +456,9 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "backups_group_details": "Credencials i eines fora de línia",
         "bak_pppoe_title": "Credencials PPPoE d'Internet de DIGI",
         "bak_pppoe_overview": (
-            "Usuari, contrasenya i VLAN de fibra necessaris perquè el teu propi router "
-            "connecti a Internet en mode Bridge."
+            "Usuari i contrasenya per connectar el teu propi router a Internet en mode "
+            "Bridge (sense etiqueta VLAN); la VLAN de fibra es mostra com a referència "
+            "per si substitueixes l'ONT."
         ),
         "bak_pppoe_tech": "WAN PPPoE · Sense etiqueta VLAN al teu router en mode Bridge",
         "bak_gpon_sip_title": "Dades òptiques GPON i VoIP de telefonia fixa",
@@ -756,8 +758,9 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "backups_group_details": "Credenciales y herramientas sin conexión",
         "bak_pppoe_title": "Credenciales PPPoE de Internet de DIGI",
         "bak_pppoe_overview": (
-            "Usuario, contraseña y VLAN de fibra necesarios para que tu propio router "
-            "conecte a Internet en modo Bridge."
+            "Usuario y contraseña para conectar tu propio router a Internet en modo "
+            "Bridge (sin etiqueta VLAN); la VLAN de fibra se muestra como referencia "
+            "por si sustituyes la ONT."
         ),
         "bak_pppoe_tech": "WAN PPPoE · Sin etiqueta VLAN en tu router al estar en Bridge",
         "bak_gpon_sip_title": "Datos ópticos GPON y VoIP de telefonía fija",
