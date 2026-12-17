@@ -105,8 +105,8 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_close_all": "Close All",
         "sec_admin_pwd_title": "Change admin password",
         "sec_admin_pwd_overview": (
-            "Replace the factory sticker password on the verified admin account with one "
-            "only you know. Scoped to admin in v1."
+            "Replace the hidden factory administrator password on the verified admin "
+            "account with one only you know. Scoped to admin in v1."
         ),
         "sec_admin_pwd_tech": "Account: admin · /cgi/auth (6–32 chars, ≥2 character types)",
         "btn_change_password": "Change Password",
@@ -178,7 +178,7 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
             "Decrypt any saved _backupcfg.bin file locally without connecting to a router, "
             "or export the decrypted XML."
         ),
-        "bak_offline_tech": "AES-CBC + LZSS · Local decryption in memory",
+        "bak_offline_tech": "DES-ECB + TP-Link LZSS · Local decryption in memory",
         "btn_open_backup": "Open Backup File",
         "btn_export_xml": "Export Decrypted XML",
         "field_username": "Username",
@@ -403,8 +403,8 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_close_all": "Tanca-ho tot",
         "sec_admin_pwd_title": "Canvia la contrasenya d'admin",
         "sec_admin_pwd_overview": (
-            "Substitueix la contrasenya de l'etiqueta de fàbrica al compte admin verificat "
-            "per una que només coneguis tu. Limitat a admin a la v1."
+            "Substitueix la contrasenya d'administrador de fàbrica oculta al compte "
+            "admin verificat per una que només coneguis tu. Limitat a admin a la v1."
         ),
         "sec_admin_pwd_tech": "Compte: admin · /cgi/auth (6–32 caràcters, ≥2 tipus de caràcters)",
         "btn_change_password": "Canvia la contrasenya",
@@ -476,7 +476,7 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
             "Desxifra localment qualsevol fitxer _backupcfg.bin desat sense connectar-te "
             "a un router, o exporta l'XML desxifrat."
         ),
-        "bak_offline_tech": "AES-CBC + LZSS · Desxifrat local en memòria",
+        "bak_offline_tech": "DES-ECB + TP-Link LZSS · Desxifrat local en memòria",
         "btn_open_backup": "Obre un fitxer de còpia",
         "btn_export_xml": "Exporta l'XML desxifrat",
         "field_username": "Usuari",
@@ -777,7 +777,7 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
             "Descifra localmente cualquier archivo _backupcfg.bin guardado sin conectarte "
             "a un router, o exporta el XML descifrado."
         ),
-        "bak_offline_tech": "AES-CBC + LZSS · Descifrado local en memoria",
+        "bak_offline_tech": "DES-ECB + TP-Link LZSS · Descifrado local en memoria",
         "btn_open_backup": "Abrir archivo de copia",
         "btn_export_xml": "Exportar XML descifrado",
         "field_username": "Usuario",
