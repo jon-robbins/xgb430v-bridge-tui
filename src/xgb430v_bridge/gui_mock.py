@@ -11,7 +11,7 @@ from typing import Any
 from Crypto.Cipher import DES
 
 from xgb430v_bridge.backup import BACKUP_KEY
-from xgb430v_bridge.client import AuthError, _redact_payload
+from xgb430v_bridge.client import AuthError, RouterError, _redact_payload
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +96,19 @@ class _MockRouterState:
         raise ValueError(f"Unknown mock state {preset!r}; expected one of {MOCK_STATES}")
 
 
+_MOCK_WEB_ASSETS: dict[str, bytes] = {
+    "/js/oid_str.js": (
+        b'var INCLUDE_WPB_ETH_PORT_MAP = "LAN1_LAN2_LAN3_LAN4_WAN/LAN5";\n'
+        b"var INCLUDE_AES_ENCRYPT_CONFIGFILE = 0;\n"
+        b"var INCLUDE_USER_RESTRICTION = 1;\n"
+        b"var INCLUDE_SSH_ACCESS = 1;\n"
+    ),
+    "/js/proxy.js": b"// Mock TP-Link proxy.js stub (DEV2_ADT_WAN / DEV2_MANAGEMENT_SERVER)\n",
+    "/main/wan.htm": b"<html><body><!-- Mock wan.htm --></body></html>\n",
+    "/main/div.htm": b"<html><body><!-- Mock div.htm (GPON Bridge) --></body></html>\n",
+}
+
+
 class MockRouterClient:
     """In-memory XGB430vClient drop-in implementing the GDPR/TR-181 surface for debugging."""
 
@@ -128,8 +141,14 @@ class MockRouterClient:
         return {"INCLUDE_WPB_ETH_PORT_MAP": "LAN1_LAN2_LAN3_LAN4_WAN/LAN5"}
 
     def download_raw(self, path: str) -> bytes:
-        logger.debug("Mock download_raw %s (%s bytes)", path, len(self._state.backup_bytes))
-        return self._state.backup_bytes
+        if path in _MOCK_WEB_ASSETS:
+            data = _MOCK_WEB_ASSETS[path]
+            logger.debug("Mock download_raw asset %s (%s bytes)", path, len(data))
+            return data
+        if path.endswith("_backupcfg.bin"):
+            logger.debug("Mock download_raw %s (%s bytes)", path, len(self._state.backup_bytes))
+            return self._state.backup_bytes
+        raise RouterError(f"Mock HTTP 404 for {path}")
 
     def dm_get(self, oid: str, data: dict[str, Any] | None = None) -> dict[str, Any]:
         _ = data

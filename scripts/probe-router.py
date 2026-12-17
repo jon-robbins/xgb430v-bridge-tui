@@ -23,7 +23,7 @@ if _SRC_DIR.is_dir() and str(_SRC_DIR) not in sys.path:
 from xgb430v_bridge.cli import main as cli_main
 from xgb430v_bridge.gui_mock import MOCK_STATES
 
-DEFAULT_REPORT_PATH = Path("routerreclaim-probe-report.md")
+DEFAULT_REPORT_PATH = Path("routerreclaim-probe-bundle.zip")
 
 
 def _build_script_parser() -> argparse.ArgumentParser:
@@ -52,7 +52,12 @@ def _build_script_parser() -> argparse.ArgumentParser:
         "--out",
         type=Path,
         default=None,
-        help=f"Write report to PATH (defaults to {DEFAULT_REPORT_PATH} if stdout format not chosen)",
+        help=f"Write .zip bundle, .md, or .json to PATH (defaults to {DEFAULT_REPORT_PATH})",
+    )
+    p.add_argument(
+        "--include-raw-backup",
+        action="store_true",
+        help="Include raw _backupcfg.bin inside .zip bundle (contains plaintext passwords)",
     )
     p.add_argument("--mock", action="store_true", help="Use built-in simulated router")
     p.add_argument("--mock-state", choices=MOCK_STATES, default="exposed", help="Mock preset")
@@ -83,6 +88,8 @@ def main(argv: list[str] | None = None) -> int:
         out_path = DEFAULT_REPORT_PATH
     if out_path is not None:
         forwarded.extend(["--out", str(out_path)])
+    if args.include_raw_backup:
+        forwarded.append("--include-raw-backup")
 
     if args.mock:
         forwarded.extend(["--mock", "--mock-state", args.mock_state])

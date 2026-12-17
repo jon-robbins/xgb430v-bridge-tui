@@ -118,7 +118,7 @@
     return "Untested";
   }
 
-  function renderResults(report, featureLabels) {
+  function renderResults(report, featureLabels, bundleInfo) {
     const feasibility = report.feasibility || {};
     const overall = feasibility.overall || "unsupported_platform";
     const vp = verdictPresentation(overall);
@@ -161,6 +161,23 @@
       );
     }
     list.replaceChildren(...rows);
+
+    const info = bundleInfo || {};
+    const parts = ["report.md", "report.json", "probe.log"];
+    const webCount = Number(info.web_asset_count || 0);
+    if (webCount > 0) {
+      parts.push(`${webCount} web JS/HTML file(s)`);
+    }
+    if (info.has_redacted_xml) {
+      parts.push("redacted backup schema");
+    }
+    $("bundle-summary-text").textContent = `Diagnostic ZIP includes ${parts.join(", ")}.`;
+
+    const rawBox = $("raw-backup-opt-wrap");
+    const rawChk = $("chk-include-raw-bin");
+    rawChk.checked = false;
+    rawBox.classList.toggle("hidden", !info.has_raw_backup);
+
     $("results-section").classList.remove("hidden");
   }
 
@@ -202,20 +219,21 @@
 
     state.lastReport = res.report;
     state.lastMarkdown = res.markdown || "";
-    renderResults(res.report, res.feature_labels || {});
+    renderResults(res.report, res.feature_labels || {}, res.bundle_info || {});
   }
 
-  async function handleSaveReport(fmt) {
-    const res = await callApi("save_report", fmt);
+  async function handleSaveZip() {
+    const includeRaw = Boolean($("chk-include-raw-bin").checked);
+    const res = await callApi("save_report", "zip", includeRaw);
     if (!res) {
       return;
     }
     if (!res.ok) {
-      showNotice(res.error || "Could not save report.", "bad");
+      showNotice(res.error || "Could not save diagnostic ZIP.", "bad");
       return;
     }
     if (!res.cancelled && res.path) {
-      showNotice(`Saved report to ${res.path}`, "ok");
+      showNotice(`Saved diagnostic ZIP to ${res.path}`, "ok");
     }
   }
 
@@ -253,11 +271,8 @@
     $("btn-copy-md").addEventListener("click", () => {
       void handleCopyMarkdown();
     });
-    $("btn-save-md").addEventListener("click", () => {
-      void handleSaveReport("markdown");
-    });
-    $("btn-save-json").addEventListener("click", () => {
-      void handleSaveReport("json");
+    $("btn-save-zip").addEventListener("click", () => {
+      void handleSaveZip();
     });
     $("btn-check-again").addEventListener("click", () => {
       showNotice("");

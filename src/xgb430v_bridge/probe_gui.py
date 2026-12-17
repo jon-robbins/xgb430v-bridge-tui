@@ -5,10 +5,12 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import re
 import sys
 import threading
 from collections.abc import Callable
 from contextlib import suppress
+from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -28,9 +30,10 @@ from xgb430v_bridge.gui_api import DialogProvider
 from xgb430v_bridge.gui_mock import MOCK_STATES, create_mock_client_factory
 from xgb430v_bridge.probe import (
     FEATURE_LABELS,
-    render_markdown_report,
-    run_compatibility_probe,
+    ProbeBundle,
+    run_compatibility_probe_bundle,
     write_probe_report,
+    write_probe_zip,
 )
 
 logger = logging.getLogger(__name__)
@@ -89,8 +92,7 @@ class ProbeGuiController:
         self._discover_fn = discover_fn or discover_router_ip
         self._dialogs = dialog_provider
         self._mock_mode = mock_mode
-        self._last_report: dict[str, Any] | None = None
-        self._last_markdown: str = ""
+        self._last_bundle: ProbeBundle | None = None
 
     def bootstrap(self) -> dict[str, Any]:
         """Return auto-discovered router IP and mock mode state on launch."""
@@ -130,18 +132,23 @@ class ProbeGuiController:
         clean_pwd = password or None
 
         with self._lock:
-            report = run_compatibility_probe(
+            bundle = run_compatibility_probe_bundle(
                 target_host,
                 username=clean_user,
                 password=clean_pwd,
                 timeout=6.0,
                 client_factory=self._client_factory,
             )
-            markdown = render_markdown_report(report)
-            self._last_report = report
-            self._last_markdown = markdown
+            self._last_bundle = bundle
 
-        overall = report.get("feasibility", {}).get("overall", "unknown")
+        overall = bundle.report.get("feasibility", {}).get("overall", "unknown")
+        summary = bundle.report.get("bundle_summary", {})
+        bundle_info = {
+            "web_asset_count": int(summary.get("web_asset_count", 0)),
+            "log_line_count": int(summary.get("log_line_count", 0)),
+            "has_raw_backup": bundle.raw_backup_bytes is not None,
+            "has_redacted_xml": bool(bundle.backup_redacted_xml),
+        }
         logger.debug(
             "Compatibility probe finished: host=%s user=%r auth=%s overall=%s",
             target_host,
@@ -151,43 +158,68 @@ class ProbeGuiController:
         )
         return {
             "ok": True,
-            "report": report,
-            "markdown": markdown,
+            "report": bundle.report,
+            "markdown": bundle.markdown,
             "feature_labels": FEATURE_LABELS,
+            "bundle_info": bundle_info,
         }
 
-    def save_report(self, fmt: str = "markdown") -> dict[str, Any]:
-        """Save the latest cached compatibility report via native save dialog."""
+    def save_report(
+        self,
+        fmt: str = "zip",
+        include_raw_backup: bool = False,
+    ) -> dict[str, Any]:
+        """Save the latest cached probe ZIP archive, Markdown report, or JSON."""
         with self._lock:
-            report = self._last_report
+            bundle = self._last_bundle
             dialogs = self._dialogs
-        if report is None:
+        if bundle is None:
             return {"ok": False, "error": "Run a compatibility check before saving a report."}
         if dialogs is None:
             return {"ok": False, "error": "File dialog provider is not configured."}
 
-        as_json = str(fmt or "").strip().lower() == "json"
-        if as_json:
+        kind = str(fmt or "zip").strip().lower()
+        dev_fields = (
+            bundle.report.get("authenticated", {})
+            .get("oids", {})
+            .get("DEV2_DEV_INFO", {})
+            .get("fields", {})
+        )
+        model_slug = re.sub(
+            r"[^a-z0-9]+", "-", str(dev_fields.get("modelName", "router")).lower()
+        ).strip("-") or "router"
+        ts = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+
+        if kind == "json":
             path = dialogs.save_file(
                 "Save Compatibility Report (JSON)",
-                "routerreclaim-compat-report.json",
+                f"routerreclaim-probe-{model_slug}-{ts}.json",
                 ("JSON files (*.json)", "All files (*.*)"),
+            )
+        elif kind == "markdown":
+            path = dialogs.save_file(
+                "Save Compatibility Report (Markdown)",
+                f"routerreclaim-probe-{model_slug}-{ts}.md",
+                ("Markdown files (*.md)", "All files (*.*)"),
             )
         else:
             path = dialogs.save_file(
-                "Save Compatibility Report (Markdown)",
-                "routerreclaim-compat-report.md",
-                ("Markdown files (*.md)", "All files (*.*)"),
+                "Save Diagnostic Bundle (ZIP)",
+                f"routerreclaim-probe-{model_slug}-{ts}.zip",
+                ("ZIP archives (*.zip)", "All files (*.*)"),
             )
 
         if path is None:
             return {"ok": True, "cancelled": True}
 
         try:
-            write_probe_report(report, path, as_json=as_json)
+            if kind in ("json", "markdown"):
+                write_probe_report(bundle.report, path, as_json=(kind == "json"))
+            else:
+                write_probe_zip(bundle, path, include_raw_backup=bool(include_raw_backup))
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
-        logger.debug("Saved compatibility report to %s (json=%s)", path, as_json)
+        logger.debug("Saved compatibility bundle to %s (fmt=%s)", path, kind)
         return {"ok": True, "path": str(path)}
 
 

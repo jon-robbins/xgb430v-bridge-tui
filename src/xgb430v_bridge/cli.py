@@ -29,8 +29,9 @@ from xgb430v_bridge.operations import (
 from xgb430v_bridge.probe import (
     render_markdown_report,
     render_probe_summary,
-    run_compatibility_probe,
+    run_compatibility_probe_bundle,
     write_probe_report,
+    write_probe_zip,
 )
 from xgb430v_bridge.tui import render_credentials, render_status, run_tui
 
@@ -167,7 +168,15 @@ def _build_parser() -> argparse.ArgumentParser:
         "--out",
         type=Path,
         default=None,
-        help="Write Markdown (or .json with --json / .json suffix) report to PATH",
+        help="Write .zip diagnostic bundle, Markdown (.md), or JSON (.json) to PATH",
+    )
+    s_probe.add_argument(
+        "--include-raw-backup",
+        action="store_true",
+        help=(
+            "Include raw _backupcfg.bin inside .zip output (WARNING: contains router, Wi-Fi, "
+            "PPPoE, and VoIP passwords; share privately only)"
+        ),
     )
     s_probe.add_argument(
         "--mock",
@@ -245,17 +254,21 @@ def main(argv: list[str] | None = None) -> int:
                     or None
                 )
 
-        report = run_compatibility_probe(
+        bundle = run_compatibility_probe_bundle(
             host,
             username=args.user,
             password=pwd,
             timeout=args.timeout,
             client_factory=client_factory,
         )
+        report = bundle.report
         if args.out:
-            write_probe_report(report, args.out, as_json=args.as_json)
+            if args.out.suffix.lower() == ".zip":
+                write_probe_zip(bundle, args.out, include_raw_backup=args.include_raw_backup)
+            else:
+                write_probe_report(report, args.out, as_json=args.as_json)
             if not args.as_json and not args.markdown:
-                console.print(f"[green]Saved compatibility report: {args.out}[/green]")
+                console.print(f"[green]Saved compatibility output: {args.out}[/green]")
 
         if args.as_json:
             print(json.dumps(report, indent=2))
@@ -265,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
             render_probe_summary(report, console)
             if not args.out:
                 console.print(
-                    "[dim]Tip: pass --out report.md to save a shareable GitHub Issue report.[/dim]"
+                    "[dim]Tip: pass --out routerreclaim-probe.zip to save a shareable diagnostic bundle.[/dim]"
                 )
         return 0
 

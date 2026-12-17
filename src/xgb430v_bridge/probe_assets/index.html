@@ -123,11 +123,21 @@
       <h2 class="group-heading">Feature feasibility</h2>
       <div id="feature-list" class="inset-group"></div>
 
+      <p id="bundle-summary-text" class="group-footnote"></p>
+
+      <div id="raw-backup-opt-wrap" class="inset-group raw-opt-box hidden">
+        <label class="checkbox-row">
+          <input id="chk-include-raw-bin" type="checkbox">
+          <span class="raw-opt-text">
+            Include raw <code>_backupcfg.bin</code> (contains your router, Wi-Fi, PPPoE, and VoIP passwords — send privately only, never post publicly)
+          </span>
+        </label>
+      </div>
+
       <div class="results-actions">
         <div class="results-actions-left">
-          <button type="button" id="btn-copy-md" class="btn btn-primary">Copy Markdown Report</button>
-          <button type="button" id="btn-save-md" class="btn">Save Markdown…</button>
-          <button type="button" id="btn-save-json" class="btn">Save JSON…</button>
+          <button type="button" id="btn-save-zip" class="btn btn-primary">Save Report ZIP…</button>
+          <button type="button" id="btn-copy-md" class="btn">Copy Markdown</button>
         </div>
         <button type="button" id="btn-check-again" class="btn">Check Again</button>
       </div>

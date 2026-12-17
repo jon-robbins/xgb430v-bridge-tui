@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -17,7 +19,14 @@ import pytest
 from xgb430v_bridge import cli, probe_gui
 from xgb430v_bridge.client import RouterError
 from xgb430v_bridge.gui_mock import build_mock_backup_bytes, create_mock_client_factory
-from xgb430v_bridge.probe import FEATURE_LABELS, render_markdown_report, run_compatibility_probe
+from xgb430v_bridge.probe import (
+    FEATURE_LABELS,
+    redact_backup_xml,
+    render_markdown_report,
+    run_compatibility_probe,
+    run_compatibility_probe_bundle,
+    write_probe_zip,
+)
 from xgb430v_bridge.probe_gui import (
     ProbeGuiController,
     build_probe_html_document,
@@ -331,9 +340,33 @@ def test_probe_gui_assets_controller_and_launcher(
     res = ctrl.run_probe("", "auto", "any-pw")
     assert res["ok"] is True
     assert res["report"]["feasibility"]["overall"] == "verified_exact"
+    assert res["bundle_info"]["web_asset_count"] == 4
+    assert res["bundle_info"]["has_raw_backup"] is True
+    assert res["bundle_info"]["has_redacted_xml"] is True
 
     save_target["path"] = None
-    assert ctrl.save_report("markdown") == {"ok": True, "cancelled": True}
+    assert ctrl.save_report("zip", False) == {"ok": True, "cancelled": True}
+
+    zip_path = tmp_path / "ui-bundle.zip"
+    save_target["path"] = zip_path
+    assert ctrl.save_report("zip", False) == {"ok": True, "path": str(zip_path)}
+    with zipfile.ZipFile(zip_path) as zf:
+        names = set(zf.namelist())
+        assert "report.md" in names
+        assert "report.json" in names
+        assert "probe.log" in names
+        assert "backup_meta.json" in names
+        assert "backup_redacted.xml" in names
+        assert "web_assets/js/oid_str.js" in names
+        assert not any(n.startswith("raw/") for n in names)
+
+    zip_raw_path = tmp_path / "ui-bundle-raw.zip"
+    save_target["path"] = zip_raw_path
+    assert ctrl.save_report("zip", True) == {"ok": True, "path": str(zip_raw_path)}
+    with zipfile.ZipFile(zip_raw_path) as zf:
+        assert any(n.startswith("raw/") and n.endswith("_backupcfg.bin") for n in zf.namelist())
+    if os.name == "posix":
+        assert (zip_raw_path.stat().st_mode & 0o777) == 0o600
 
     md_path = tmp_path / "ui-report.md"
     save_target["path"] = md_path
@@ -361,3 +394,129 @@ def test_probe_gui_assets_controller_and_launcher(
     monkeypatch.delenv("ROUTERRECLAIM_DEBUG", raising=False)
     assert probe_gui.main(["--mock"]) == 0
     assert created["title"] == "RouterReclaim Probe [MOCK]"
+
+
+def test_redact_backup_xml_and_zip_bundle_scrubs_secrets(tmp_path: Path) -> None:
+    canary_xml = (
+        '<?xml version="1.0"?>'
+        "<DslCpeConfig>"
+        '<LANIPv4 val="192.168.1.1" />'
+        '<ExternalIP val="203.0.113.42" />'
+        "<Users>"
+        '<User instance=1><Username val="admin" /><Password val="CANARY_ADMIN_PW" /></User>'
+        '<User instance=2><Username val="user" /><Password val="CANARY_USER_PW" /></User>'
+        "</Users>"
+        '<WANPPPConnection><Username val="CANARY_PPPOE_USER" /><Password val="CANARY_PPPOE_PW" /></WANPPPConnection>'
+        '<X_TP_GponAuth><SN val="CANARY_GPON_SN" /><Password val="CANARY_GPON_PW" /></X_TP_GponAuth>'
+        '<Line><SIP><AuthUsername val="CANARY_SIP_PHONE" /><AuthPassword val="CANARY_SIP_PW" /></SIP></Line>'
+        '<MACAddress val="AA:BB:CC:DD:EE:FF" />'
+        "</DslCpeConfig>"
+    )
+    redacted_xml = redact_backup_xml(canary_xml)
+    assert "<DslCpeConfig>" in redacted_xml
+    assert "<WANPPPConnection>" in redacted_xml
+    assert "<X_TP_GponAuth>" in redacted_xml
+    assert "192.168.1.1" in redacted_xml
+    for secret in (
+        "CANARY_ADMIN_PW",
+        "CANARY_USER_PW",
+        "CANARY_PPPOE_USER",
+        "CANARY_PPPOE_PW",
+        "CANARY_GPON_SN",
+        "CANARY_GPON_PW",
+        "CANARY_SIP_PHONE",
+        "CANARY_SIP_PW",
+        "AA:BB:CC:DD:EE:FF",
+        "203.0.113.42",
+    ):
+        assert secret not in redacted_xml
+
+    backup_bytes = build_mock_backup_bytes(canary_xml)
+
+    class CanaryBundleClient:
+        def __init__(self, host: str, timeout: float) -> None:
+            _ = (host, timeout)
+            self.username = ""
+
+        def login(self, username: str, password: str) -> None:
+            _ = password
+            self.username = username
+
+        def close(self) -> None:
+            return None
+
+        def fetch_oid_flags(self) -> dict[str, str]:
+            return {"INCLUDE_WPB_ETH_PORT_MAP": "LAN1_LAN2_LAN3_LAN4_WAN/LAN5"}
+
+        def download_raw(self, path: str) -> bytes:
+            if path.endswith("_backupcfg.bin"):
+                return backup_bytes
+            if path == "/js/oid_str.js":
+                return b'var INCLUDE_WPB_ETH_PORT_MAP = "LAN1_LAN2_LAN3_LAN4_WAN/LAN5";'
+            raise RouterError("404")
+
+        def dm_get(self, oid: str) -> dict[str, Any]:
+            if oid == "DEV2_DEV_INFO":
+                return {"modelName": "XGB430v Pro", "softwareVersion": "0.2.0 Build 250808"}
+            return {}
+
+        def dm_get_list(self, oid: str) -> list[dict[str, Any]]:
+            _ = oid
+            return []
+
+    bundle = run_compatibility_probe_bundle(
+        "192.168.1.1",
+        username="user",
+        password="CANARY_USER_PW",
+        client_factory=CanaryBundleClient,
+    )
+    default_zip = tmp_path / "safe.zip"
+    write_probe_zip(bundle, default_zip, include_raw_backup=False)
+    with zipfile.ZipFile(default_zip) as zf:
+        names = set(zf.namelist())
+        assert {"report.md", "report.json", "probe.log", "backup_meta.json", "backup_redacted.xml", "web_assets/js/oid_str.js"} <= names
+        assert not any(n.startswith("raw/") for n in names)
+        for member in names:
+            blob = zf.read(member).decode("utf-8", errors="ignore")
+            for secret in (
+                "CANARY_ADMIN_PW",
+                "CANARY_USER_PW",
+                "CANARY_PPPOE_USER",
+                "CANARY_PPPOE_PW",
+                "CANARY_GPON_SN",
+                "CANARY_GPON_PW",
+                "CANARY_SIP_PHONE",
+                "CANARY_SIP_PW",
+                "AA:BB:CC:DD:EE:FF",
+                "203.0.113.42",
+            ):
+                assert secret not in blob
+
+    raw_zip = tmp_path / "with-raw.zip"
+    write_probe_zip(bundle, raw_zip, include_raw_backup=True)
+    with zipfile.ZipFile(raw_zip) as zf:
+        raw_members = [n for n in zf.namelist() if n.startswith("raw/")]
+        assert len(raw_members) == 1
+        assert zf.read(raw_members[0]) == backup_bytes
+    if os.name == "posix":
+        assert (raw_zip.stat().st_mode & 0o777) == 0o600
+
+
+def test_cli_probe_zip_bundle_with_and_without_raw_backup(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    safe_zip = tmp_path / "bundle.zip"
+    assert cli.main(["probe", "--mock", "--out", str(safe_zip)]) == 0
+    capsys.readouterr()
+    with zipfile.ZipFile(safe_zip) as zf:
+        names = set(zf.namelist())
+        assert "report.md" in names
+        assert "web_assets/js/proxy.js" in names
+        assert not any(n.startswith("raw/") for n in names)
+
+    raw_zip = tmp_path / "bundle-raw.zip"
+    assert cli.main(["probe", "--mock", "--out", str(raw_zip), "--include-raw-backup"]) == 0
+    capsys.readouterr()
+    with zipfile.ZipFile(raw_zip) as zf:
+        assert any(n.startswith("raw/") and n.endswith("_backupcfg.bin") for n in zf.namelist())
