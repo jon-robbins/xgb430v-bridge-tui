@@ -655,16 +655,16 @@ body {
 
 .sb-fw-line {
   display: flex;
-  justify-content: space-between;
-  gap: 6px;
+  flex-direction: column;
+  gap: 2px;
   font-size: 11px;
   color: var(--text-muted);
 }
 
 .sb-fw-line .mono {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .workspace-main {
