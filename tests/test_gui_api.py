@@ -95,6 +95,9 @@ class FakeRouterClient:
             raise LoginLockedError("locked")
         if self.session_busy:
             raise SessionBusyError("busy")
+        if username == "operator" and password == self.user_pwd:
+            self.username = "operator"
+            return
         if username == "user" and password == self.user_pwd:
             self.username = "user"
             return
@@ -553,3 +556,32 @@ def test_rotate_admin_password_clears_session_when_reauth_fails() -> None:
     assert fake.logged_out is True
     assert fake.closed is True
     assert ctrl.refresh_status()["error_code"] == "not_connected"
+
+
+def test_connect_supports_explicit_admin_user_and_custom_username() -> None:
+    fake_admin = FakeRouterClient("192.168.1.1")
+    ctrl_admin = GuiController(
+        client_factory=lambda host, timeout: fake_admin,
+        discover_fn=lambda: None,
+    )
+    res_admin = ctrl_admin.connect("192.168.1.1", "secret-admin-9", "admin")
+    assert res_admin["ok"] is True
+    assert fake_admin.login_attempts == ["admin"]
+
+    fake_user = FakeRouterClient("192.168.1.1")
+    ctrl_user = GuiController(
+        client_factory=lambda host, timeout: fake_user,
+        discover_fn=lambda: None,
+    )
+    res_user = ctrl_user.connect("192.168.1.1", "sticker-1234", "user")
+    assert res_user["ok"] is True
+    assert fake_user.login_attempts == ["user", "admin"]
+
+    fake_op = FakeRouterClient("192.168.1.1")
+    ctrl_op = GuiController(
+        client_factory=lambda host, timeout: fake_op,
+        discover_fn=lambda: None,
+    )
+    res_op = ctrl_op.connect("192.168.1.1", "sticker-1234", "operator")
+    assert res_op["ok"] is True
+    assert fake_op.login_attempts == ["operator", "admin"]

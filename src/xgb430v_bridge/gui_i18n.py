@@ -25,6 +25,12 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "connect_host_detecting": "Searching for router on 192.168.1.1 / 192.168.200.1...",
         "connect_host_detected": "Router detected",
         "connect_host_not_found": "Not auto-detected — enter the router IP manually",
+        "connect_username_label": "Username",
+        "connect_username_placeholder": "user",
+        "connect_username_help": (
+            "Use 'user' with the rear sticker password (unlocks admin automatically), "
+            "or 'admin' to sign in directly."
+        ),
         "connect_password_label": "Router password",
         "connect_password_help": (
             "Use the password printed on the router's rear sticker, or your custom admin password."
@@ -323,6 +329,12 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "connect_host_detecting": "Cercant el router a 192.168.1.1 / 192.168.200.1...",
         "connect_host_detected": "Router detectat",
         "connect_host_not_found": "No s'ha detectat automàticament — introdueix la IP manualment",
+        "connect_username_label": "Usuari",
+        "connect_username_placeholder": "user",
+        "connect_username_help": (
+            "Fes servir «user» amb la contrasenya de l'etiqueta (desbloqueja l'accés admin "
+            "automàticament), o «admin» per entrar directament."
+        ),
         "connect_password_label": "Contrasenya del router",
         "connect_password_help": (
             "Usa la contrasenya de l'etiqueta del darrere del router o la teva "
@@ -625,6 +637,12 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "connect_host_detecting": "Buscando el router en 192.168.1.1 / 192.168.200.1...",
         "connect_host_detected": "Router detectado",
         "connect_host_not_found": "No detectado automáticamente — introduce la IP manualmente",
+        "connect_username_label": "Usuario",
+        "connect_username_placeholder": "user",
+        "connect_username_help": (
+            "Usa «user» con la contraseña de la pegatina (desbloquea el acceso admin "
+            "automáticamente), o «admin» para entrar directamente."
+        ),
         "connect_password_label": "Contraseña del router",
         "connect_password_help": (
             "Usa la contraseña impresa en la pegatina trasera del router o tu contraseña "

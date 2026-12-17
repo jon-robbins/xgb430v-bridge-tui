@@ -56,6 +56,24 @@
             </div>
 
             <div class="form-row">
+              <label for="connect-username" class="field-label" data-i18n="connect_username_label">Username</label>
+              <input
+                id="connect-username"
+                type="text"
+                class="native-input mono selectable"
+                value="user"
+                data-i18n-placeholder="connect_username_placeholder"
+                placeholder="user"
+                autocomplete="username"
+                spellcheck="false"
+                autocapitalize="off"
+              >
+              <p class="field-help" data-i18n="connect_username_help">
+                Use 'user' with the rear sticker password (unlocks admin automatically), or 'admin' to sign in directly.
+              </p>
+            </div>
+
+            <div class="form-row">
               <label for="connect-password" class="field-label" data-i18n="connect_password_label">Router password</label>
               <div class="input-with-btn">
                 <input

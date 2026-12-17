@@ -37,6 +37,7 @@ from xgb430v_bridge.operations import (
     detect_pon_internet_vlan,
     download_and_decrypt_backup,
     enable_bridge,
+    escalate_to_admin,
     eth_port_status,
     fetch_status,
     generate_strong_password,
@@ -288,8 +289,13 @@ class GuiController:
             discovered = self._discover_fn()
         return {"ok": True, "discovered_host": discovered}
 
-    def connect(self, host: str, password: str) -> dict[str, Any]:
-        """Authenticate (auto-elevating `user` -> `admin` when possible) and fetch status."""
+    def connect(
+        self,
+        host: str,
+        password: str,
+        username: str = "user",
+    ) -> dict[str, Any]:
+        """Authenticate using the chosen username (auto-elevating when possible) and fetch status."""
         if not password:
             return _error_payload("invalid_input", "Password is required")
 
@@ -300,6 +306,8 @@ class GuiController:
             if not target_host:
                 target_host = "192.168.1.1"
 
+        user_clean = (username or "").strip()
+
         with self._lock:
             self._clear_session_locked()
             self._offline_xml = ""
@@ -308,7 +316,15 @@ class GuiController:
             client: Any = None
             try:
                 client = self._client_factory(target_host, 10.0)
-                effective_pwd, creds = smart_login(client, password)
+                if user_clean.lower() == "admin":
+                    client.login("admin", password)
+                    effective_pwd = password
+                    creds = None
+                elif not user_clean or user_clean.lower() in ("auto", "user"):
+                    effective_pwd, creds = smart_login(client, password)
+                else:
+                    creds = escalate_to_admin(client, password, user_name=user_clean)
+                    effective_pwd = creds.admin_password() or password
                 status = fetch_status(client)
                 role = str(getattr(client, "username", "") or "admin")
                 status_dict = _serialize_status(status, role=role, host=target_host)

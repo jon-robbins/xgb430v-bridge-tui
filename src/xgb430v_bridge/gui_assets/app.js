@@ -1482,19 +1482,25 @@
     $("connect-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const host = $("connect-host").value.trim();
+      const username = $("connect-username").value.trim() || "user";
       const password = $("connect-password").value;
       const btn = $("btn-connect");
       btn.disabled = true;
       showNotice("connect-status", t("connect_busy_connecting"), "");
 
-      const elevateTimer = window.setTimeout(() => {
-        if (btn.disabled && state.view === "connect") {
-          showNotice("connect-status", t("connect_busy_elevating"), "");
-        }
-      }, 1500);
+      const elevateTimer =
+        username.toLowerCase() === "admin"
+          ? null
+          : window.setTimeout(() => {
+              if (btn.disabled && state.view === "connect") {
+                showNotice("connect-status", t("connect_busy_elevating"), "");
+              }
+            }, 1500);
 
-      const res = await callApi("connect", host, password);
-      window.clearTimeout(elevateTimer);
+      const res = await callApi("connect", host, password, username);
+      if (elevateTimer !== null) {
+        window.clearTimeout(elevateTimer);
+      }
       btn.disabled = false;
 
       if (!res || !res.ok) {
