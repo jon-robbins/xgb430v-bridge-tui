@@ -363,7 +363,7 @@
     return false;
   }
 
-  /** Build a masked-by-default credential row with Reveal/Hide and Copy buttons. */
+  /** Build a masked-by-default credential row with an embedded eye toggle and Copy button. */
   function buildCredentialRow({ label, value, secret = false, copyable = true }) {
     const raw = String(value ?? "");
     let revealed = !secret;
@@ -371,21 +371,25 @@
     const valNode = el("div", { className: "cred-val selectable" }, initialText);
     const actions = el("div", { className: "cred-actions" });
 
+    let valueCell = valNode;
     if (secret && raw) {
-      const revealBtn = el(
+      const eyeBtn = el(
         "button",
         {
           type: "button",
-          className: "btn btn-sm",
+          className: "cred-eye-btn",
+          "aria-label": t("btn_reveal"),
           onClick: () => {
             revealed = !revealed;
             valNode.textContent = revealed ? raw : "••••••••";
-            revealBtn.textContent = t(revealed ? "btn_hide" : "btn_reveal");
+            eyeBtn.textContent = "";
+            eyeBtn.appendChild(createSvgEyeIcon(revealed));
+            eyeBtn.setAttribute("aria-label", t(revealed ? "btn_hide" : "btn_reveal"));
           },
         },
-        t("btn_reveal")
+        createSvgEyeIcon(false)
       );
-      actions.appendChild(revealBtn);
+      valueCell = el("div", { className: "cred-secret-wrap" }, valNode, eyeBtn);
     }
 
     if (copyable && raw) {
@@ -406,7 +410,7 @@
       "div",
       { className: "cred-item" },
       el("div", { className: "cred-key" }, label),
-      valNode,
+      valueCell,
       actions
     );
   }
@@ -661,20 +665,25 @@
     lockBtn.disabled = allLocked;
     lockBtn.classList.toggle("btn-primary", !allLocked);
 
-    // CWMP switch
-    $("cwmp-dot").className = `s-dot ${cwmpOn ? "warn" : "ok"}`;
-    $("cwmp-state-text").textContent = cwmpOn ? t("state_allowed") : t("state_blocked");
+    // "Block ISP remote control" switch: ON (blue) + green Blocked = safe
+    const cwmpBlocked = !cwmpOn;
+    $("cwmp-dot").className = `s-dot ${cwmpBlocked ? "ok" : "warn"}`;
+    $("cwmp-state-text").textContent = cwmpBlocked ? t("state_blocked") : t("state_allowed");
     const cwmpSwitch = $("switch-cwmp");
-    cwmpSwitch.classList.toggle("on", cwmpOn);
-    cwmpSwitch.setAttribute("aria-checked", cwmpOn ? "true" : "false");
+    cwmpSwitch.classList.toggle("on", cwmpBlocked);
+    cwmpSwitch.setAttribute("aria-checked", cwmpBlocked ? "true" : "false");
 
-    // Remote access (lock-only)
-    $("remote-dot").className = `s-dot ${openCount > 0 ? "warn" : "ok"}`;
-    $("remote-state-text").textContent =
-      openCount > 0 ? t("state_open_count", { count: openCount }) : t("state_closed");
-    const closeRemoteBtn = $("btn-close-remote");
-    closeRemoteBtn.classList.toggle("hidden", openCount === 0);
-    closeRemoteBtn.disabled = openCount === 0;
+    // "Block remote web & debug shells" switch: lock-only (ON + disabled once locked)
+    const remoteBlocked = openCount === 0;
+    $("remote-dot").className = `s-dot ${remoteBlocked ? "ok" : "warn"}`;
+    $("remote-state-text").textContent = remoteBlocked
+      ? t("state_blocked")
+      : t("state_open_count", { count: openCount });
+    const remoteSwitch = $("switch-remote");
+    remoteSwitch.classList.toggle("on", remoteBlocked);
+    remoteSwitch.setAttribute("aria-checked", remoteBlocked ? "true" : "false");
+    remoteSwitch.disabled = remoteBlocked;
+    remoteSwitch.title = remoteBlocked ? t("sec_remote_locked_tip") : "";
 
     // Default admin password indicator
     $("admin-pwd-indicator").classList.toggle("hidden", !sec.admin_default_pwd);
@@ -708,7 +717,7 @@
     const drawer = $(`drawer-${kind}`);
     const toggleBtn = $(`btn-toggle-${kind}`);
     const isOpen = Boolean(state.drawersOpen[kind]);
-    toggleBtn.textContent = t(isOpen ? "btn_hide" : "btn_reveal");
+    toggleBtn.textContent = t(isOpen ? "btn_hide" : "btn_show");
     drawer.classList.toggle("hidden", !isOpen);
     if (!isOpen) {
       return;
@@ -933,6 +942,22 @@
     let isServerValid = false;
     let pwdVisible = false;
 
+    const usernameInput = el("input", {
+      type: "text",
+      className: "native-input mono selectable",
+      value: "admin",
+      readOnly: true,
+    });
+    const copyUserBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "btn",
+        dataset: { i18n: "btn_copy" },
+        onClick: () => copyToClipboard("admin", copyUserBtn),
+      },
+      t("btn_copy")
+    );
     const inputPwd = el("input", {
       type: "password",
       className: "native-input mono selectable",
@@ -1088,6 +1113,12 @@
       title: t("modal_pwd_title"),
       bodyNodes: [
         el("p", null, t("modal_pwd_lead")),
+        el(
+          "div",
+          { className: "modal-field" },
+          el("label", { className: "field-label" }, t("modal_pwd_username_label")),
+          el("div", { className: "input-with-btn" }, usernameInput, copyUserBtn)
+        ),
         el("div", { className: "modal-field" }, genBtn),
         el(
           "div",
@@ -1675,14 +1706,14 @@
       if (!state.status) {
         return;
       }
-      const currentlyEnabled = Boolean(state.status.security && state.status.security.cwmp_enabled);
-      const nextEnabled = !currentlyEnabled;
+      const currentlyBlocked = !(state.status.security && state.status.security.cwmp_enabled);
+      const nextEnableCwmp = currentlyBlocked;
       openConfirmModal({
-        titleKey: nextEnabled ? "modal_cwmp_enable_title" : "modal_cwmp_disable_title",
-        bodyKey: nextEnabled ? "modal_cwmp_enable_body" : "modal_cwmp_disable_body",
+        titleKey: nextEnableCwmp ? "modal_cwmp_enable_title" : "modal_cwmp_disable_title",
+        bodyKey: nextEnableCwmp ? "modal_cwmp_enable_body" : "modal_cwmp_disable_body",
         confirmKey: "btn_confirm",
         onConfirm: async (notice) => {
-          const res = await callApi("set_cwmp", nextEnabled);
+          const res = await callApi("set_cwmp", nextEnableCwmp);
           if (!res || !res.ok) {
             return showModalOrSessionError(res, notice);
           }
@@ -1693,7 +1724,14 @@
       });
     });
 
-    $("btn-close-remote").addEventListener("click", () => {
+    $("switch-remote").addEventListener("click", () => {
+      if (!state.status) {
+        return;
+      }
+      const openCount = Number((state.status.security && state.status.security.remote_open_count) || 0);
+      if (openCount === 0) {
+        return;
+      }
       openConfirmModal({
         titleKey: "modal_close_remote_title",
         bodyKey: "modal_close_remote_body",

@@ -308,7 +308,17 @@
                   <span id="remote-dot" class="s-dot off"></span>
                   <span id="remote-state-text">—</span>
                 </span>
-                <button type="button" id="btn-close-remote" class="btn" data-i18n="btn_close_all">Close All</button>
+                <button
+                  type="button"
+                  id="switch-remote"
+                  class="switch"
+                  role="switch"
+                  aria-checked="false"
+                  aria-labelledby="remote-switch-label"
+                >
+                  <span id="remote-switch-label" class="sr-only" data-i18n="sec_remote_title">Block remote web &amp; debug shells</span>
+                  <span class="switch-thumb"></span>
+                </button>
               </div>
             </div>
           </div>
@@ -451,7 +461,7 @@
                   <div class="setting-tech" data-i18n="bak_pppoe_tech">PPPoE · Untagged in bridge</div>
                 </div>
                 <div class="setting-control">
-                  <button type="button" id="btn-toggle-pppoe" class="btn" data-i18n="btn_reveal">Reveal</button>
+                  <button type="button" id="btn-toggle-pppoe" class="btn" data-i18n="btn_show">Show</button>
                 </div>
               </div>
               <div id="drawer-pppoe" class="cred-drawer hidden"></div>
@@ -467,7 +477,7 @@
                   <div class="setting-tech" data-i18n="bak_gpon_sip_tech">GPON SN · SIP VoIP</div>
                 </div>
                 <div class="setting-control">
-                  <button type="button" id="btn-toggle-gpon" class="btn" data-i18n="btn_reveal">Reveal</button>
+                  <button type="button" id="btn-toggle-gpon" class="btn" data-i18n="btn_show">Show</button>
                 </div>
               </div>
               <div id="drawer-gpon" class="cred-drawer hidden"></div>
@@ -483,7 +493,7 @@
                   <div class="setting-tech" data-i18n="bak_accounts_tech">Local accounts · _backupcfg.bin</div>
                 </div>
                 <div class="setting-control">
-                  <button type="button" id="btn-toggle-accounts" class="btn" data-i18n="btn_reveal">Reveal</button>
+                  <button type="button" id="btn-toggle-accounts" class="btn" data-i18n="btn_show">Show</button>
                 </div>
               </div>
               <div id="drawer-accounts" class="cred-drawer hidden"></div>
