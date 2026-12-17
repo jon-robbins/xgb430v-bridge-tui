@@ -46,7 +46,7 @@ uv run pyinstaller \
   --specpath "$ROOT_DIR/build/probe" \
   --workpath "$ROOT_DIR/build/probe" \
   --distpath "$DIST_DIR" \
-  --add-data "src/xgb430v_bridge/probe_assets:xgb430v_bridge/probe_assets" \
+  --add-data "$ROOT_DIR/src/xgb430v_bridge/probe_assets:xgb430v_bridge/probe_assets" \
   --collect-all webview \
   src/xgb430v_bridge/probe_gui.py
 
