@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="RouterReclaim icon">
+  <!-- Slate rounded squircle background -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="#1f2937"/>
+  <!-- Accent inner ring -->
+  <rect x="44" y="44" width="424" height="424" rx="90" fill="none" stroke="#0066cc" stroke-width="14"/>
+  <!-- Crisp white shield -->
+  <path d="M256 108 L380 154 L380 258 C380 336 326 388 256 414 C186 388 132 336 132 258 L132 154 Z" fill="#ffffff"/>
+  <!-- Locked centre motif -->
+  <path d="M222 246 V220 A34 34 0 0 1 290 220 V246" fill="none" stroke="#0066cc" stroke-width="18" stroke-linecap="round"/>
+  <rect x="204" y="242" width="104" height="84" rx="16" fill="#0066cc"/>
+  <circle cx="256" cy="276" r="10" fill="#ffffff"/>
+  <rect x="250" y="282" width="12" height="22" rx="5" fill="#ffffff"/>
+</svg>
