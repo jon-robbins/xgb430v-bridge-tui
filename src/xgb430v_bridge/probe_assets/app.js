@@ -1,0 +1,309 @@
+/* RouterReclaim Probe standalone frontend powered by window.pywebview.api */
+
+(function () {
+  "use strict";
+
+  const state = {
+    initialized: false,
+    lastReport: null,
+    lastMarkdown: "",
+  };
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  /** Build a DOM element safely; string children always assign textContent. */
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [key, value] of Object.entries(attrs)) {
+        if (value === undefined || value === null || value === false) {
+          continue;
+        }
+        if (key === "className") {
+          node.className = String(value);
+        } else {
+          node.setAttribute(key, value === true ? "" : String(value));
+        }
+      }
+    }
+    for (const child of children) {
+      if (child === null || child === undefined || child === false) {
+        continue;
+      }
+      if (typeof child === "string" || typeof child === "number") {
+        node.appendChild(document.createTextNode(String(child)));
+      } else {
+        node.appendChild(child);
+      }
+    }
+    return node;
+  }
+
+  async function callApi(method, ...args) {
+    const api = window.pywebview && window.pywebview.api;
+    if (!api || typeof api[method] !== "function") {
+      return { ok: false, error: "Desktop bridge is unavailable." };
+    }
+    try {
+      return await api[method](...args);
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  function showNotice(text, tone) {
+    const box = $("probe-notice");
+    if (!text) {
+      box.textContent = "";
+      box.className = "inline-notice hidden";
+      return;
+    }
+    box.textContent = text;
+    box.className = `inline-notice ${tone || ""}`.trim();
+  }
+
+  function setDetectStatus(kind, host) {
+    const dot = $("detect-dot");
+    const text = $("detect-text");
+    if (kind === "detecting") {
+      dot.className = "s-dot off";
+      text.textContent = "Detecting router…";
+    } else if (kind === "detected") {
+      dot.className = "s-dot ok";
+      text.textContent = `Detected ${host}`;
+    } else {
+      dot.className = "s-dot warn";
+      text.textContent = "Not found automatically";
+    }
+  }
+
+  function verdictPresentation(overall) {
+    if (overall === "verified_exact") {
+      return { dot: "ok", label: "Verified compatible" };
+    }
+    if (overall === "likely_compatible") {
+      return { dot: "ok", label: "Likely compatible" };
+    }
+    if (overall === "partial_support") {
+      return { dot: "warn", label: "Partial support" };
+    }
+    return { dot: "bad", label: "Unsupported platform" };
+  }
+
+  function statusDotClass(status) {
+    if (status === "supported") {
+      return "ok";
+    }
+    if (status === "partial") {
+      return "warn";
+    }
+    if (status === "unsupported") {
+      return "bad";
+    }
+    return "off";
+  }
+
+  function statusLabel(status) {
+    if (status === "supported") {
+      return "Supported";
+    }
+    if (status === "partial") {
+      return "Partial";
+    }
+    if (status === "unsupported") {
+      return "Unsupported";
+    }
+    return "Untested";
+  }
+
+  function renderResults(report, featureLabels) {
+    const feasibility = report.feasibility || {};
+    const overall = feasibility.overall || "unsupported_platform";
+    const vp = verdictPresentation(overall);
+
+    $("verdict-dot").className = `s-dot ${vp.dot}`;
+    $("verdict-text").textContent = vp.label;
+    $("verdict-code").textContent = overall;
+
+    const devFields =
+      (((report.authenticated || {}).oids || {}).DEV2_DEV_INFO || {}).fields || {};
+    const rootTitle = ((report.unauthenticated || {}).root || {}).title || "";
+
+    $("res-model").textContent = devFields.modelName || rootTitle || "Unknown";
+    $("res-hardware").textContent = devFields.hardwareVersion || "—";
+    $("res-firmware").textContent = devFields.softwareVersion || "—";
+    $("res-product-id").textContent = devFields.X_TP_ProductID || "—";
+
+    const list = $("feature-list");
+    const features = feasibility.features || {};
+    const rows = [];
+    for (const [key, label] of Object.entries(featureLabels || {})) {
+      const item = features[key] || { status: "untested", reason: "" };
+      rows.push(
+        el(
+          "div",
+          { className: "feature-row" },
+          el(
+            "div",
+            { className: "feature-main" },
+            el("div", { className: "feature-name" }, label),
+            el("div", { className: "feature-reason" }, item.reason || "")
+          ),
+          el(
+            "span",
+            { className: "feature-status" },
+            el("span", { className: `s-dot ${statusDotClass(item.status)}` }),
+            el("span", null, statusLabel(item.status))
+          )
+        )
+      );
+    }
+    list.replaceChildren(...rows);
+    $("results-section").classList.remove("hidden");
+  }
+
+  async function runDetect() {
+    setDetectStatus("detecting", "");
+    const res = await callApi("discover");
+    if (res && res.ok && res.discovered_host) {
+      $("probe-host").value = res.discovered_host;
+      setDetectStatus("detected", res.discovered_host);
+    } else {
+      if (!$("probe-host").value.trim()) {
+        $("probe-host").value = "192.168.1.1";
+      }
+      setDetectStatus("not_found", "");
+    }
+  }
+
+  async function handleRunProbe(event) {
+    if (event) {
+      event.preventDefault();
+    }
+    showNotice("");
+    const btn = $("btn-run-probe");
+    btn.disabled = true;
+    btn.textContent = "Checking…";
+
+    const host = $("probe-host").value.trim();
+    const user = $("probe-user").value.trim() || "auto";
+    const pwd = $("probe-password").value;
+
+    const res = await callApi("run_probe", host, user, pwd);
+    btn.disabled = false;
+    btn.textContent = "Run Compatibility Check";
+
+    if (!res || !res.ok || !res.report) {
+      showNotice((res && res.error) || "Probe failed.", "bad");
+      return;
+    }
+
+    state.lastReport = res.report;
+    state.lastMarkdown = res.markdown || "";
+    renderResults(res.report, res.feature_labels || {});
+  }
+
+  async function handleSaveReport(fmt) {
+    const res = await callApi("save_report", fmt);
+    if (!res) {
+      return;
+    }
+    if (!res.ok) {
+      showNotice(res.error || "Could not save report.", "bad");
+      return;
+    }
+    if (!res.cancelled && res.path) {
+      showNotice(`Saved report to ${res.path}`, "ok");
+    }
+  }
+
+  async function handleCopyMarkdown() {
+    if (!state.lastMarkdown) {
+      return;
+    }
+    const btn = $("btn-copy-md");
+    try {
+      await navigator.clipboard.writeText(state.lastMarkdown);
+      const orig = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => {
+        btn.textContent = orig;
+      }, 1500);
+    } catch {
+      showNotice("Could not access clipboard; use Save Markdown instead.", "bad");
+    }
+  }
+
+  function wireEvents() {
+    $("probe-form").addEventListener("submit", (event) => {
+      void handleRunProbe(event);
+    });
+    $("btn-redetect").addEventListener("click", () => {
+      void runDetect();
+    });
+    $("btn-toggle-pwd").addEventListener("click", () => {
+      const input = $("probe-password");
+      const btn = $("btn-toggle-pwd");
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.setAttribute("aria-pressed", show ? "true" : "false");
+    });
+    $("btn-copy-md").addEventListener("click", () => {
+      void handleCopyMarkdown();
+    });
+    $("btn-save-md").addEventListener("click", () => {
+      void handleSaveReport("markdown");
+    });
+    $("btn-save-json").addEventListener("click", () => {
+      void handleSaveReport("json");
+    });
+    $("btn-check-again").addEventListener("click", () => {
+      showNotice("");
+      $("probe-host").focus();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  async function init() {
+    if (state.initialized) {
+      return;
+    }
+    state.initialized = true;
+    wireEvents();
+
+    const boot = await callApi("bootstrap");
+    if (boot && boot.ok) {
+      if (boot.discovered_host) {
+        $("probe-host").value = boot.discovered_host;
+        setDetectStatus("detected", boot.discovered_host);
+      } else {
+        $("probe-host").value = "192.168.1.1";
+        setDetectStatus("not_found", "");
+      }
+      if (boot.mock_mode) {
+        $("probe-password").placeholder = "Any password (mock mode)";
+      }
+    } else {
+      $("probe-host").value = "192.168.1.1";
+      setDetectStatus("not_found", "");
+    }
+  }
+
+  function startWhenReady() {
+    if (window.pywebview && window.pywebview.api) {
+      void init();
+      return;
+    }
+    window.addEventListener("pywebviewready", () => {
+      void init();
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startWhenReady);
+  } else {
+    startWhenReady();
+  }
+})();

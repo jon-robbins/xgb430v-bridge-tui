@@ -1,0 +1,123 @@
+name: Build RouterReclaim Probe App
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["probe-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --extra dev
+      - run: uv run ruff check src tests
+      - run: uv run pytest -v
+
+  create-release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/probe-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create or reuse GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
+
+  build-windows-exe:
+    needs: [test, create-release]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --extra gui
+      - run: uv pip install pyinstaller
+      - name: Build RouterReclaim Probe .exe
+        shell: bash
+        run: |
+          uv run pyinstaller \
+            --noconfirm \
+            --clean \
+            --onefile \
+            --windowed \
+            --name "RouterReclaim-Probe-windows-x86_64" \
+            --icon packaging/icons/RouterReclaim.ico \
+            --add-data "src/xgb430v_bridge/probe_assets;xgb430v_bridge/probe_assets" \
+            --collect-submodules webview \
+            src/xgb430v_bridge/probe_gui.py
+          mkdir -p release-assets
+          cp "dist/RouterReclaim-Probe-windows-x86_64.exe" "release-assets/RouterReclaim-Probe-windows-x86_64.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RouterReclaim-Probe-windows-x86_64
+          path: release-assets/RouterReclaim-Probe-windows-x86_64.exe
+      - name: Upload Windows .exe to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/probe-v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" \
+            "release-assets/RouterReclaim-Probe-windows-x86_64.exe" \
+            --clobber
+
+  build-macos-dmg:
+    needs: [test, create-release]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Import Developer ID certificate (if configured)
+        if: ${{ secrets.MACOS_CERT_P12_B64 != '' }}
+        env:
+          MACOS_CERT_P12_B64: ${{ secrets.MACOS_CERT_P12_B64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ runner.temp }}-build-keychain
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          echo "$MACOS_CERT_P12_B64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/cert.p12"
+      - name: Store notarization profile (if configured)
+        if: ${{ secrets.APPLE_ID != '' && secrets.APPLE_APP_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          xcrun notarytool store-credentials "ci-notary" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD"
+          echo "NOTARY_PROFILE=ci-notary" >> "$GITHUB_ENV"
+      - name: Build RouterReclaim Probe macOS .app and .dmg
+        run: ./scripts/build-probe-macos-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RouterReclaim-Probe-macos-arm64
+          path: dist/RouterReclaim-Probe-macos-arm64.dmg
+      - name: Upload DMG to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/probe-v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" \
+            dist/RouterReclaim-Probe-macos-arm64.dmg \
+            --clobber

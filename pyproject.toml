@@ -28,6 +28,7 @@ dev = [
 [project.scripts]
 xgb430v-bridge = "xgb430v_bridge.cli:main"
 routerreclaim = "xgb430v_bridge.gui:main"
+routerreclaim-probe = "xgb430v_bridge.probe_gui:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/xgb430v_bridge"]

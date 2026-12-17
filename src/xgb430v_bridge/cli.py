@@ -14,6 +14,7 @@ from rich.console import Console
 from xgb430v_bridge import __version__
 from xgb430v_bridge.backup import decrypt_backup, extract_credentials
 from xgb430v_bridge.client import RouterError, XGB430vClient, discover_router_ip
+from xgb430v_bridge.gui_mock import MOCK_STATES, create_mock_client_factory
 from xgb430v_bridge.i18n import set_language, t
 from xgb430v_bridge.operations import (
     change_lan_ip,
@@ -24,6 +25,12 @@ from xgb430v_bridge.operations import (
     harden_router,
     revert_bridge,
     smart_login,
+)
+from xgb430v_bridge.probe import (
+    render_markdown_report,
+    render_probe_summary,
+    run_compatibility_probe,
+    write_probe_report,
 )
 from xgb430v_bridge.tui import render_credentials, render_status, run_tui
 
@@ -140,6 +147,40 @@ def _build_parser() -> argparse.ArgumentParser:
     s_lan.add_argument("--dry-run", action="store_true", help="Print planned changes without writing")
     s_lan.add_argument("--yes", action="store_true", help="Skip confirmation prompt")
 
+    # probe
+    s_probe = sub.add_parser(
+        "probe",
+        help="Run read-only compatibility checks and export a sanitized feasibility report",
+    )
+    s_probe.add_argument(
+        "--no-auth",
+        action="store_true",
+        help="Run only unauthenticated HTTP/GDPR fingerprinting without logging in",
+    )
+    s_probe.add_argument("--json", action="store_true", dest="as_json", help="Print raw JSON report")
+    s_probe.add_argument(
+        "--markdown",
+        action="store_true",
+        help="Print Markdown compatibility report to stdout",
+    )
+    s_probe.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Write Markdown (or .json with --json / .json suffix) report to PATH",
+    )
+    s_probe.add_argument(
+        "--mock",
+        action="store_true",
+        help="Probe the built-in simulated XGB430v Pro instead of real hardware",
+    )
+    s_probe.add_argument(
+        "--mock-state",
+        choices=MOCK_STATES,
+        default="exposed",
+        help="Simulated router preset when --mock is set (default: exposed)",
+    )
+
     return p
 
 
@@ -180,6 +221,52 @@ def main(argv: list[str] | None = None) -> int:
             console.print(f"[green]Wrote decrypted XML (0600): {args.out_xml}[/green]")
         creds = extract_credentials(xml_text)
         render_credentials(creds, reveal=args.show_creds)
+        return 0
+
+    if args.command == "probe":
+        client_factory = None
+        default_host: str | None = None
+        if args.mock:
+            client_factory, default_host = create_mock_client_factory(args.mock_state)
+        host = args.host or default_host or discover_router_ip() or "192.168.1.1"
+
+        pwd: str | None
+        if args.no_auth:
+            pwd = None
+        elif args.mock:
+            pwd = args.password or os.environ.get("XGB430V_PASSWORD") or "mock-password"
+        else:
+            pwd = args.password or os.environ.get("XGB430V_PASSWORD")
+            if not pwd:
+                pwd = (
+                    getpass.getpass(
+                        f"Router `{args.user}` password at {host} (Enter for unauth probe only): "
+                    )
+                    or None
+                )
+
+        report = run_compatibility_probe(
+            host,
+            username=args.user,
+            password=pwd,
+            timeout=args.timeout,
+            client_factory=client_factory,
+        )
+        if args.out:
+            write_probe_report(report, args.out, as_json=args.as_json)
+            if not args.as_json and not args.markdown:
+                console.print(f"[green]Saved compatibility report: {args.out}[/green]")
+
+        if args.as_json:
+            print(json.dumps(report, indent=2))
+        elif args.markdown:
+            print(render_markdown_report(report))
+        else:
+            render_probe_summary(report, console)
+            if not args.out:
+                console.print(
+                    "[dim]Tip: pass --out report.md to save a shareable GitHub Issue report.[/dim]"
+                )
         return 0
 
     try:

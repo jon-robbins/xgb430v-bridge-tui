@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RouterReclaim Probe</title>
+  <style>/*__INLINE_CSS__*/</style>
+</head>
+<body>
+  <main class="probe-shell">
+    <header class="probe-header">
+      <h1>RouterReclaim Probe</h1>
+      <p class="lead">
+        Check if your router can be supported. Read-only — no settings are changed and no secrets are included.
+      </p>
+    </header>
+
+    <div id="probe-notice" class="inline-notice hidden" role="status"></div>
+
+    <form id="probe-form" class="probe-form">
+      <div class="inset-group">
+        <div class="form-row">
+          <div class="form-label-row">
+            <label for="probe-host" class="field-label">Router IP or address</label>
+            <span class="detect-status">
+              <span id="detect-dot" class="s-dot off"></span>
+              <span id="detect-text">Detecting router…</span>
+            </span>
+          </div>
+          <div class="input-with-btn">
+            <input
+              id="probe-host"
+              class="native-input mono"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="192.168.1.1"
+            >
+            <button type="button" id="btn-redetect" class="btn">Detect</button>
+          </div>
+        </div>
+
+        <div class="form-row form-grid-2">
+          <div class="field-col">
+            <label for="probe-user" class="field-label">Username (optional)</label>
+            <input
+              id="probe-user"
+              class="native-input mono"
+              type="text"
+              value="auto"
+              autocomplete="username"
+              spellcheck="false"
+              placeholder="auto"
+            >
+          </div>
+          <div class="field-col">
+            <label for="probe-password" class="field-label">Password (optional)</label>
+            <div class="password-field">
+              <input
+                id="probe-password"
+                class="native-input"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Router password"
+              >
+              <button
+                type="button"
+                id="btn-toggle-pwd"
+                class="input-eye-btn"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <svg class="eye-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="group-footnote">
+        Leave password blank for a basic unauthenticated fingerprint only, or enter your router password for full read-only OID and backup checks.
+      </p>
+
+      <div class="form-actions">
+        <button type="submit" id="btn-run-probe" class="btn btn-primary btn-lg">
+          Run Compatibility Check
+        </button>
+      </div>
+    </form>
+
+    <section id="results-section" class="results-section hidden">
+      <div class="inset-group verdict-card">
+        <div class="verdict-top">
+          <div class="verdict-title-wrap">
+            <span id="verdict-dot" class="s-dot off"></span>
+            <span id="verdict-text" class="verdict-title">—</span>
+          </div>
+          <span id="verdict-code" class="mono verdict-code"></span>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-cell">
+            <div class="summary-label">Model / Title</div>
+            <div id="res-model" class="summary-value">—</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label">Hardware</div>
+            <div id="res-hardware" class="summary-value">—</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label">Firmware</div>
+            <div id="res-firmware" class="summary-value mono selectable">—</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label">TP-Link Product ID</div>
+            <div id="res-product-id" class="summary-value mono selectable">—</div>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="group-heading">Feature feasibility</h2>
+      <div id="feature-list" class="inset-group"></div>
+
+      <div class="results-actions">
+        <div class="results-actions-left">
+          <button type="button" id="btn-copy-md" class="btn btn-primary">Copy Markdown Report</button>
+          <button type="button" id="btn-save-md" class="btn">Save Markdown…</button>
+          <button type="button" id="btn-save-json" class="btn">Save JSON…</button>
+        </div>
+        <button type="button" id="btn-check-again" class="btn">Check Again</button>
+      </div>
+    </section>
+  </main>
+
+  <script>/*__INLINE_JS__*/</script>
+</body>
+</html>
