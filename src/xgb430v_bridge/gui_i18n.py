@@ -67,6 +67,11 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
             "Live view of how your DIGI XGB430v is currently configured and which "
             "ports are linked."
         ),
+        "overview_untested_firmware_banner": (
+            "Untested router or firmware build ({model} · {firmware}). "
+            "RouterReclaim is verified on XGB430v Pro Build 250808 — save an encrypted "
+            "backup before making changes."
+        ),
         "overview_group_summary": "Current status",
         "overview_group_ports": "Ethernet ports",
         "overview_mode_label": "Operating mode",
@@ -371,6 +376,11 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "overview_lead": (
             "Estat en directe de la configuració actual del teu DIGI XGB430v i dels "
             "ports amb enllaç actiu."
+        ),
+        "overview_untested_firmware_banner": (
+            "Model o versió de firmware no provats ({model} · {firmware}). "
+            "RouterReclaim està verificat a XGB430v Pro Build 250808 — desa una còpia "
+            "xifrada abans de fer canvis."
         ),
         "overview_group_summary": "Estat actual",
         "overview_group_ports": "Ports Ethernet",
@@ -679,6 +689,11 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "overview_lead": (
             "Vista en directo de cómo está configurado actualmente tu DIGI XGB430v y qué "
             "puertos tienen enlace activo."
+        ),
+        "overview_untested_firmware_banner": (
+            "Modelo o versión de firmware no probados ({model} · {firmware}). "
+            "RouterReclaim está verificado en XGB430v Pro Build 250808 — guarda una copia "
+            "cifrada antes de hacer cambios."
         ),
         "overview_group_summary": "Estado actual",
         "overview_group_ports": "Puertos Ethernet",

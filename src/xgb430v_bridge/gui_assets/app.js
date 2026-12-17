@@ -482,6 +482,18 @@
   }
 
   function renderOverviewPane(s) {
+    const banner = $("overview-untested-banner");
+    if (s.firmware_verified === false) {
+      banner.textContent = t("overview_untested_firmware_banner", {
+        model: s.model || "—",
+        firmware: s.firmware_version || "—",
+      });
+      banner.classList.remove("hidden");
+    } else {
+      banner.textContent = "";
+      banner.classList.add("hidden");
+    }
+
     const grid = $("overview-summary-grid");
     grid.textContent = "";
 

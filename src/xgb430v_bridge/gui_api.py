@@ -121,6 +121,12 @@ def _voip_wan(status: RouterStatus) -> dict[str, Any] | None:
     return None
 
 
+def _is_verified_firmware(model: str, firmware_version: str) -> bool:
+    return "xgb430v pro" in (model or "").lower() and "build 250808" in (
+        firmware_version or ""
+    ).lower()
+
+
 def _serialize_status(status: RouterStatus, role: str, host: str) -> dict[str, Any]:
     """Convert `RouterStatus` into a JSON-serialisable dictionary for the GUI."""
     labels = status.eth_port_labels or ETH_PORT_LABELS
@@ -170,6 +176,7 @@ def _serialize_status(status: RouterStatus, role: str, host: str) -> dict[str, A
         "model": status.model,
         "hardware_version": status.hardware_version,
         "firmware_version": status.firmware_version,
+        "firmware_verified": _is_verified_firmware(status.model, status.firmware_version),
         "host": host,
         "lan_ip": status.lan_ip,
         "lan_mask": status.lan_mask,

@@ -85,6 +85,8 @@ class FakeRouterClient:
         self.raise_on_fetch: Exception | None = None
         self.raise_on_write: Exception | None = None
         self.raise_on_relogin: Exception | None = None
+        self.model_name = "XGB430v Pro"
+        self.software_version = "0.2.0 Build 250808"
         self.backup_bytes = _encrypt_backup_xml(SAMPLE_BACKUP_XML)
 
     def login(self, username: str, password: str) -> None:
@@ -129,9 +131,9 @@ class FakeRouterClient:
             raise self.raise_on_fetch
         if oid == "DEV2_DEV_INFO":
             return {
-                "modelName": "XGB430v Pro",
+                "modelName": self.model_name,
                 "hardwareVersion": "XGB430v Pro v1.0",
-                "softwareVersion": "0.2.0 Build 250808",
+                "softwareVersion": self.software_version,
             }
         if oid == "DEV2_MANAGEMENT_SERVER":
             return {"enableCWMP": self.cwmp_enabled, "URL": "https://acs.digi.es"}
@@ -585,3 +587,19 @@ def test_connect_supports_explicit_admin_user_and_custom_username() -> None:
     res_op = ctrl_op.connect("192.168.1.1", "sticker-1234", "operator")
     assert res_op["ok"] is True
     assert fake_op.login_attempts == ["operator", "admin"]
+
+
+def test_firmware_verified_flag_for_tested_and_untested_builds() -> None:
+    fake_ok = FakeRouterClient("192.168.1.1")
+    ctrl_ok = GuiController(client_factory=lambda host, timeout: fake_ok, discover_fn=lambda: None)
+    assert ctrl_ok.connect("192.168.1.1", "secret-admin-9", "admin")["status"]["firmware_verified"] is True
+
+    fake_new_fw = FakeRouterClient("192.168.1.1")
+    fake_new_fw.software_version = "0.2.0 Build 260101"
+    ctrl_new = GuiController(client_factory=lambda host, timeout: fake_new_fw, discover_fn=lambda: None)
+    assert ctrl_new.connect("192.168.1.1", "secret-admin-9", "admin")["status"]["firmware_verified"] is False
+
+    fake_non_pro = FakeRouterClient("192.168.1.1")
+    fake_non_pro.model_name = "XGB430v"
+    ctrl_non_pro = GuiController(client_factory=lambda host, timeout: fake_non_pro, discover_fn=lambda: None)
+    assert ctrl_non_pro.connect("192.168.1.1", "secret-admin-9", "admin")["status"]["firmware_verified"] is False
