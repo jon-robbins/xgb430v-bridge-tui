@@ -361,7 +361,7 @@
             </div>
           </div>
           <p class="group-footnote" data-i18n="reclaim_operator_footnote">
-            TR-069 / CWMP lets DIGI read or reset router settings remotely. Re-enabling Telnet or SSH here allows local LAN only; web admin re-enables HTTPS only.
+            ISP remote control (TR-069 / CWMP) lets DIGI read or reset router settings remotely. Re-enabling remote web admin allows HTTPS only; Telnet and SSH re-enable on local LAN only.
           </p>
 
           <h2 class="group-heading" data-i18n="reclaim_group_accounts">Account &amp; Wi-Fi</h2>
@@ -402,7 +402,7 @@
             </div>
           </div>
           <p class="group-footnote" data-i18n="reclaim_accounts_footnote">
-            Alongside your sticker 'user' login, DIGI ships a hidden 'admin' account with full privileges. Turn off Wi-Fi if you use another router or mesh.
+            Alongside your sticker 'user' login, the hidden DIGI 'admin' account has full router control. Turn off Router Wi-Fi if you use another router or mesh.
           </p>
         </section>
 
@@ -456,7 +456,7 @@
             </div>
           </div>
           <p class="group-footnote" data-i18n="bridge_main_footnote">
-            Hands your public IP directly to your own router to avoid double NAT while keeping landline VoIP active. Change the Management IP (e.g. 192.168.200.1) to avoid subnet conflicts.
+            Fibre Bridge Mode hands your public IP directly to your own router to avoid double NAT while keeping landline VoIP active. Change Management IP (e.g. 192.168.200.1) to avoid subnet conflicts, or use Return to Routed Mode to restore DIGI routing.
           </p>
         </section>
 
@@ -525,7 +525,7 @@
             </div>
           </div>
           <p class="group-footnote" data-i18n="backups_details_footnote">
-            In Bridge Mode, configure PPPoE downstream without a VLAN tag (untagged, MTU 1492, IPv6 DHCPv6-PD /56). Offline files decrypt TP-Link DES-ECB + LZSS backups locally.
+            Use Internet login (PPPoE) on your own router in Bridge Mode (no VLAN tag / untagged, MTU 1492, IPv6 DHCPv6-PD /56). Offline backup file decrypts saved TP-Link .bin backups locally.
           </p>
         </section>
       </main>

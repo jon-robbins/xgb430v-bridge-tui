@@ -84,13 +84,13 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "reclaim_all_locked_btn": "Remote Access Locked",
         "reclaim_group_operator": "Operator & remote access",
         "reclaim_operator_footnote": (
-            "TR-069 / CWMP lets DIGI read or reset router settings remotely. Re-enabling Telnet or "
-            "SSH here allows local LAN only; web admin re-enables HTTPS only."
+            "ISP remote control (TR-069 / CWMP) lets DIGI read or reset router settings remotely. "
+            "Re-enabling remote web admin allows HTTPS only; Telnet and SSH re-enable on local LAN only."
         ),
         "reclaim_group_accounts": "Account & Wi-Fi",
         "reclaim_accounts_footnote": (
-            "Alongside your sticker 'user' login, DIGI ships a hidden 'admin' account with full "
-            "privileges. Turn off Wi-Fi if you use another router or mesh."
+            "Alongside your sticker 'user' login, the hidden DIGI 'admin' account has full router control. "
+            "Turn off Router Wi-Fi if you use another router or mesh."
         ),
         "sec_cwmp_title": "Block ISP remote control",
         "state_allowed": "Allowed",
@@ -108,8 +108,9 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "bridge_lead": "Optional. Pass fibre straight to your own router while keeping landline VoIP.",
         "bridge_group_main": "Bridge configuration",
         "bridge_main_footnote": (
-            "Hands your public IP directly to your own router to avoid double NAT while keeping "
-            "landline VoIP active. Change the Management IP (e.g. 192.168.200.1) to avoid subnet conflicts."
+            "Fibre Bridge Mode hands your public IP directly to your own router to avoid double NAT while "
+            "keeping landline VoIP active. Change Management IP (e.g. 192.168.200.1) to avoid subnet "
+            "conflicts, or use Return to Routed Mode to restore DIGI routing."
         ),
         "bridge_enable_title": "Fibre Bridge Mode",
         "btn_setup_bridge": "Set Up…",
@@ -124,8 +125,8 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_save_backup": "Save Backup…",
         "backups_group_details": "Credentials & offline tools",
         "backups_details_footnote": (
-            "In Bridge Mode, configure PPPoE downstream without a VLAN tag (untagged, MTU 1492, "
-            "IPv6 DHCPv6-PD /56). Offline files decrypt TP-Link DES-ECB + LZSS backups locally."
+            "Use Internet login (PPPoE) on your own router in Bridge Mode (no VLAN tag / untagged, "
+            "MTU 1492, IPv6 DHCPv6-PD /56). Offline backup file decrypts saved TP-Link .bin backups locally."
         ),
         "bak_pppoe_title": "Internet login (PPPoE)",
         "bak_gpon_sip_title": "Fibre serial & landline VoIP",
@@ -325,13 +326,13 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "reclaim_all_locked_btn": "Accés remot bloquejat",
         "reclaim_group_operator": "Operador i accés remot",
         "reclaim_operator_footnote": (
-            "TR-069 / CWMP permet a DIGI consultar o restablir ajustos a distància. Si reactives "
-            "Telnet o SSH aquí només s'obren a la xarxa local; la web remota només permet HTTPS."
+            "El control remot de DIGI (TR-069 / CWMP) permet llegir o restablir ajustos a distància. "
+            "Si reactives l'administració web remota només s'activa HTTPS; Telnet i SSH només s'obren a la xarxa local."
         ),
         "reclaim_group_accounts": "Compte i Wi-Fi",
         "reclaim_accounts_footnote": (
-            "A banda de l'usuari «user» de l'etiqueta, DIGI inclou un compte ocult «admin» amb "
-            "control total. Apaga la Wi-Fi si fas servir un altre router o xarxa mesh."
+            "A banda de l'usuari «user» de l'etiqueta, el compte ocult «admin» de DIGI té control total. "
+            "Apaga la Wi-Fi del router si fas servir un altre router o xarxa mesh."
         ),
         "sec_cwmp_title": "Bloqueja el control remot de DIGI",
         "state_allowed": "Permès",
@@ -349,8 +350,9 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "bridge_lead": "Opcional. Passa la fibra al teu router mantenint la línia fixa VoIP.",
         "bridge_group_main": "Configuració de Bridge",
         "bridge_main_footnote": (
-            "Entrega la IP pública directament al teu router per evitar doble NAT mantenint activa "
-            "la veu fixa VoIP. Canvia la IP de gestió (p. ex. 192.168.200.1) per evitar conflictes de subxarxa."
+            "El Mode Bridge de fibra entrega la IP pública al teu router per evitar doble NAT mantenint "
+            "activa la veu fixa VoIP. Canvia la IP de gestió (p. ex. 192.168.200.1) per evitar conflictes, "
+            "o fes servir Torna al mode encaminat per restaurar DIGI."
         ),
         "bridge_enable_title": "Mode Bridge de fibra",
         "btn_setup_bridge": "Configura…",
@@ -365,8 +367,8 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_save_backup": "Desa còpia…",
         "backups_group_details": "Credencials i eines locals",
         "backups_details_footnote": (
-            "En mode Bridge, configura el teu router PPPoE sense etiqueta VLAN (untagged, MTU 1492, "
-            "IPv6 DHCPv6-PD /56). Els fitxers fora de línia desxifren còpies DES-ECB + LZSS de TP-Link localment."
+            "Fes servir l'Accés d'Internet (PPPoE) al teu router en mode Bridge (sense etiqueta VLAN / "
+            "untagged, MTU 1492, IPv6 DHCPv6-PD /56). Fitxer de còpia fora de línia desxifra còpies .bin de TP-Link localment."
         ),
         "bak_pppoe_title": "Accés d'Internet (PPPoE)",
         "bak_gpon_sip_title": "Sèrie de fibra i VoIP",
@@ -565,13 +567,13 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "reclaim_all_locked_btn": "Acceso remoto bloqueado",
         "reclaim_group_operator": "Operador y acceso remoto",
         "reclaim_operator_footnote": (
-            "TR-069 / CWMP permite a DIGI consultar o restablecer ajustes a distancia. Al reactivar "
-            "Telnet o SSH aquí solo se abren en tu red local; la web remota solo permite HTTPS."
+            "El control remoto de DIGI (TR-069 / CWMP) permite leer o restablecer ajustes a distancia. "
+            "Al reactivar la administración web remota solo se habilita HTTPS; Telnet y SSH solo se abren en tu red local."
         ),
         "reclaim_group_accounts": "Cuenta y Wi-Fi",
         "reclaim_accounts_footnote": (
-            "Junto al usuario «user» de la pegatina, DIGI incluye una cuenta oculta «admin» con "
-            "control total. Apaga el Wi-Fi si usas otro router o sistema mesh."
+            "Junto al usuario «user» de la pegatina, la cuenta oculta «admin» de DIGI tiene control total. "
+            "Apaga el Wi-Fi del router si usas otro router o sistema mesh."
         ),
         "sec_cwmp_title": "Bloquear control remoto de DIGI",
         "state_allowed": "Permitido",
@@ -589,8 +591,9 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "bridge_lead": "Opcional. Pasa la fibra a tu propio router manteniendo el fijo VoIP.",
         "bridge_group_main": "Configuración de Bridge",
         "bridge_main_footnote": (
-            "Entrega tu IP pública directamente a tu router para evitar doble NAT manteniendo activo "
-            "el teléfono fijo VoIP. Cambia la IP de gestión (ej. 192.168.200.1) para evitar conflictos de subred."
+            "El Modo Bridge de fibra entrega tu IP pública a tu router para evitar doble NAT manteniendo "
+            "activo el fijo VoIP. Cambia la IP de gestión (ej. 192.168.200.1) para evitar conflictos, "
+            "o usa Volver a modo enrutado para restaurar DIGI."
         ),
         "bridge_enable_title": "Modo Bridge de fibra",
         "btn_setup_bridge": "Configurar…",
@@ -605,8 +608,8 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_save_backup": "Guardar copia…",
         "backups_group_details": "Credenciales y herramientas",
         "backups_details_footnote": (
-            "En modo Bridge, configura tu router PPPoE sin etiqueta VLAN (untagged, MTU 1492, "
-            "IPv6 DHCPv6-PD /56). Los archivos sin conexión descifran copias DES-ECB + LZSS de TP-Link localmente."
+            "Usa Acceso a Internet (PPPoE) en tu propio router en modo Bridge (sin etiqueta VLAN / untagged, "
+            "MTU 1492, IPv6 DHCPv6-PD /56). Archivo de copia sin conexión descifra copias .bin de TP-Link localmente."
         ),
         "bak_pppoe_title": "Acceso a Internet (PPPoE)",
         "bak_gpon_sip_title": "Serie de fibra y fijo VoIP",
