@@ -134,6 +134,18 @@
     showNotice("workspace-notice", "");
   }
 
+  function resetConnectPasswordInput() {
+    const input = $("connect-password");
+    const toggle = $("btn-toggle-connect-pwd");
+    if (input) {
+      input.value = "";
+      input.type = "password";
+    }
+    if (toggle) {
+      toggle.textContent = t("btn_reveal");
+    }
+  }
+
   async function copyToClipboard(text, btn) {
     const value = String(text ?? "");
     let copied = false;
@@ -200,6 +212,14 @@
         node.setAttribute("placeholder", t(key));
       }
     });
+
+    const connectPwdInput = $("connect-password");
+    const connectPwdToggle = $("btn-toggle-connect-pwd");
+    if (connectPwdInput && connectPwdToggle) {
+      connectPwdToggle.textContent = t(
+        connectPwdInput.type === "password" ? "btn_reveal" : "btn_hide"
+      );
+    }
 
     renderDetectStatus();
     if (state.view === "offline") {
@@ -293,7 +313,8 @@
   function buildCredentialRow({ label, value, secret = false, copyable = true }) {
     const raw = String(value ?? "");
     let revealed = !secret;
-    const valNode = el("div", { className: "cred-val" }, revealed ? raw : "••••••••");
+    const initialText = secret && !raw ? "—" : revealed ? raw : "••••••••";
+    const valNode = el("div", { className: "cred-val selectable" }, initialText);
     const actions = el("div", { className: "cred-actions" });
 
     if (secret && raw) {
@@ -491,7 +512,7 @@
       {
         label: t("overview_mgmt_ip_label"),
         dot: "ok",
-        value: s.lan_mask ? `${s.lan_ip} / ${s.lan_mask}` : s.lan_ip || s.host,
+        value: s.lan_ip && s.lan_mask ? `${s.lan_ip} / ${s.lan_mask}` : s.lan_ip || s.host || "—",
         mono: true,
       },
     ];
@@ -885,6 +906,8 @@
     );
 
     const hintNode = el("div", { className: "validation-hint" }, t("modal_pwd_rules"));
+    let validHintText = t("modal_pwd_rules");
+    let validHintClass = "validation-hint";
     const savedCheck = el("input", { type: "checkbox" });
     const notice = el("div", { className: "inline-notice bad hidden" });
     const cancelBtn = el(
@@ -903,6 +926,9 @@
       if (inputConfirm.value && !matches) {
         hintNode.textContent = t("modal_pwd_mismatch");
         hintNode.className = "validation-hint bad";
+      } else {
+        hintNode.textContent = validHintText;
+        hintNode.className = validHintClass;
       }
       applyBtn.disabled = !(isServerValid && matches && savedCheck.checked);
     }
@@ -910,29 +936,25 @@
     async function runValidation() {
       const seq = ++validationSeq;
       const val = inputPwd.value;
+      isServerValid = false;
       if (!val) {
-        isServerValid = false;
-        hintNode.textContent = t("modal_pwd_rules");
-        hintNode.className = "validation-hint";
+        validHintText = t("modal_pwd_rules");
+        validHintClass = "validation-hint";
         updateApplyDisabled();
         return;
       }
+      updateApplyDisabled();
       const res = await callApi("validate_new_password", val);
       if (seq !== validationSeq) {
         return;
       }
       isServerValid = Boolean(res && res.valid);
       if (isServerValid) {
-        if (inputConfirm.value && inputPwd.value !== inputConfirm.value) {
-          hintNode.textContent = t("modal_pwd_mismatch");
-          hintNode.className = "validation-hint bad";
-        } else {
-          hintNode.textContent = t("modal_pwd_rules");
-          hintNode.className = "validation-hint ok";
-        }
+        validHintText = t("modal_pwd_rules");
+        validHintClass = "validation-hint ok";
       } else {
-        hintNode.textContent = res && res.detail ? res.detail : t("err_invalid_input");
-        hintNode.className = "validation-hint bad";
+        validHintText = res && res.detail ? res.detail : t("err_invalid_input");
+        validHintClass = "validation-hint bad";
       }
       updateApplyDisabled();
     }
@@ -1480,7 +1502,7 @@
         return;
       }
 
-      $("connect-password").value = "";
+      resetConnectPasswordInput();
       clearAllNotices();
       state.status = res.status;
       state.credentials = null;
@@ -1523,6 +1545,7 @@
       state.status = null;
       state.credentials = null;
       state.credMeta = null;
+      resetConnectPasswordInput();
       clearAllNotices();
       setView("connect");
     });
