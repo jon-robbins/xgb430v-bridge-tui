@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import threading
@@ -28,6 +29,8 @@ from xgb430v_bridge.client import (
     discover_router_ip,
 )
 from xgb430v_bridge.gui_i18n import get_gui_locale_payload
+
+logger = logging.getLogger(__name__)
 from xgb430v_bridge.operations import (
     ETH_PORT_ALIASES,
     ETH_PORT_LABELS,
@@ -260,6 +263,7 @@ class GuiController:
         client_factory: Callable[[str, float], XGB430vClient] | None = None,
         discover_fn: Callable[[], str | None] | None = None,
         dialog_provider: DialogProvider | None = None,
+        initial_lang: str | None = None,
     ) -> None:
         self._lock = threading.Lock()
         self._client_factory = client_factory or (
@@ -267,6 +271,7 @@ class GuiController:
         )
         self._discover_fn = discover_fn or discover_router_ip
         self._dialogs = dialog_provider
+        self._initial_lang = initial_lang
         self._client: Any = None
         self._active_password: str = ""
         self._cached_creds: BackupCredentials | None = None
@@ -294,18 +299,22 @@ class GuiController:
     def _run_connected(self, fn: Callable[[Any], dict[str, Any]]) -> dict[str, Any]:
         with self._lock:
             if self._client is None:
+                logger.debug("Operation rejected: not_connected")
                 return _error_payload("not_connected", "Not connected to a router")
             try:
                 return fn(self._client)
             except _HANDLED_ERRORS as exc:
-                return _map_exception(exc)
+                err = _map_exception(exc)
+                logger.debug("Operation failed: error_code=%s (%s)", err.get("error_code"), exc)
+                return err
 
     def bootstrap(self) -> dict[str, Any]:
         """Return initial locale catalogue and auto-discovered router IP."""
-        locale = get_gui_locale_payload()
+        locale = get_gui_locale_payload(self._initial_lang)
         discovered = None
         with suppress(httpx.HTTPError, OSError):
             discovered = self._discover_fn()
+        logger.debug("Bootstrap complete: lang=%s discovered_host=%s", locale["lang"], discovered)
         return {
             "ok": True,
             "locale": locale,
@@ -367,13 +376,28 @@ class GuiController:
                 if client is not None:
                     with suppress(*_CLOSE_ERRORS):
                         client.close()
-                return _map_exception(exc)
+                err = _map_exception(exc)
+                logger.debug(
+                    "Connect failed: host=%s user=%r error_code=%s",
+                    target_host,
+                    user_clean or "auto",
+                    err.get("error_code"),
+                )
+                return err
 
             self._client = client
             self._active_password = effective_pwd
             self._cached_creds = creds
             self._host = target_host
             initial_tab = "overview" if status_dict["security"]["is_reclaimed"] else "reclaim"
+            logger.debug(
+                "Connected: host=%s role=%s model=%s firmware=%s initial_tab=%s",
+                target_host,
+                role,
+                status.model,
+                status.firmware_version,
+                initial_tab,
+            )
             return {
                 "ok": True,
                 "status": status_dict,
@@ -383,7 +407,9 @@ class GuiController:
     def disconnect(self) -> dict[str, Any]:
         """Log out and clear all in-memory router session state."""
         with self._lock:
+            host = self._host
             self._clear_session_locked()
+        logger.debug("Disconnected session (host=%s)", host)
         return {"ok": True}
 
     def refresh_status(self) -> dict[str, Any]:
@@ -395,6 +421,7 @@ class GuiController:
 
         def _op(client: Any) -> dict[str, Any]:
             actions = set_cwmp_enabled(client, enabled=bool(enabled), dry_run=False)
+            logger.debug("set_cwmp enabled=%s ok=True", bool(enabled))
             return {
                 "ok": True,
                 "actions": actions,
@@ -413,11 +440,13 @@ class GuiController:
         """Enable (safely) or block an individual remote or debug management service."""
         setter = self._REMOTE_SERVICE_SETTERS.get(service)
         if setter is None:
+            logger.debug("set_remote_service service=%r error_code=invalid_input", service)
             return _error_payload("invalid_input", f"Unknown remote service: {service}")
 
         def _op(client: Any) -> dict[str, Any]:
             actions = setter(client, enabled=bool(enabled), dry_run=False)
             status_dict = self._status_dict_locked(client)
+            logger.debug("set_remote_service service=%s enabled=%s ok=True", service, bool(enabled))
             return {
                 "ok": True,
                 "actions": actions,
@@ -441,6 +470,7 @@ class GuiController:
                 dry_run=False,
             )
             status_dict = self._status_dict_locked(client)
+            logger.debug("lock_down_all ok=True is_reclaimed=%s", status_dict["security"]["is_reclaimed"])
             return {
                 "ok": True,
                 "actions": actions,
@@ -455,6 +485,7 @@ class GuiController:
 
         def _op(client: Any) -> dict[str, Any]:
             actions = set_wifi_enabled(client, enabled=bool(enabled), dry_run=False)
+            logger.debug("set_wifi enabled=%s ok=True", bool(enabled))
             return {
                 "ok": True,
                 "actions": actions,
@@ -499,6 +530,7 @@ class GuiController:
                 for entry in self._cached_creds.accounts:
                     if entry.username.lower() == "admin":
                         entry.password = new_password
+            logger.debug("rotate_admin_password ok=True")
             return {
                 "ok": True,
                 "status": self._status_dict_locked(client),
@@ -568,6 +600,7 @@ class GuiController:
                 disable_cwmp=True,
                 dry_run=False,
             )
+            logger.debug("apply_bridge bound_eth=%s vlan_id=%s ok=True", eth_clean, vlan_clean)
             return {
                 "ok": True,
                 "actions": actions,
@@ -593,6 +626,7 @@ class GuiController:
                     vlan_clean = detect_pon_internet_vlan(status)[0]
 
             actions = revert_bridge(client, vlan_id=vlan_clean, dry_run=False)
+            logger.debug("revert_bridge_mode vlan_id=%s ok=True", vlan_clean)
             return {
                 "ok": True,
                 "actions": actions,
@@ -613,6 +647,7 @@ class GuiController:
             mask_clean = str(netmask or "255.255.255.0").strip()
             actions = change_lan_ip(client, new_ip=ip_clean, netmask=mask_clean, dry_run=False)
             self._clear_session_locked()
+            logger.debug("change_management_ip new_ip=%s netmask=%s ok=True", ip_clean, mask_clean)
             return {
                 "ok": True,
                 "new_ip": ip_clean,
@@ -645,6 +680,7 @@ class GuiController:
             if os.name == "posix":
                 os.chmod(path, 0o600)
             self._cached_creds = creds
+            logger.debug("save_backup path=%s bytes=%s ok=True", path, len(raw))
             return {
                 "ok": True,
                 "path": str(path),
@@ -727,13 +763,16 @@ class GuiController:
             xml_text = decrypt_backup(raw)
             creds = extract_credentials(xml_text)
         except (BackupError, OSError, ValueError) as exc:
-            return _map_exception(exc)
+            err = _map_exception(exc)
+            logger.debug("open_offline_backup path=%s error_code=%s", path, err.get("error_code"))
+            return err
 
         with self._lock:
             self._offline_xml = xml_text
             self._offline_creds = creds
             self._offline_filename = path.name
 
+        logger.debug("open_offline_backup path=%s ok=True", path)
         return {
             "ok": True,
             "filename": path.name,

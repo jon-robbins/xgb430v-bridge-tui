@@ -4,13 +4,33 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
+import time
 from contextlib import suppress
 from typing import Any, Self
 
 import httpx
 
 from xgb430v_bridge.crypto import GdprEncryptor
+
+logger = logging.getLogger(__name__)
+
+_SECRET_KEY_TOKENS = ("pwd", "pass", "secret", "key", "token", "cookie", "auth")
+
+
+def _redact_payload(data: dict[str, Any] | None) -> dict[str, Any]:
+    """Return a shallow copy of payload data with credential-like fields masked."""
+    if not data:
+        return {}
+    redacted: dict[str, Any] = {}
+    for key, val in data.items():
+        lowered = str(key).lower()
+        if any(tok in lowered for tok in _SECRET_KEY_TOKENS):
+            redacted[key] = "***"
+        else:
+            redacted[key] = val
+    return redacted
 
 
 class RouterError(RuntimeError):
@@ -61,6 +81,7 @@ def discover_router_ip(
     """Probe candidate IPs for TP-Link's `/cgi/getGDPRParm` endpoint and return the first match."""
     for ip in candidates:
         base = f"http://{ip}"
+        logger.debug("Probing router discovery endpoint %s/cgi/getGDPRParm", base)
         try:
             with httpx.Client(
                 base_url=base,
@@ -70,9 +91,12 @@ def discover_router_ip(
             ) as probe:
                 resp = probe.post("/cgi/getGDPRParm", content=b"")
                 if resp.status_code == 200 and 'var nn="' in resp.text and 'var ee="' in resp.text:
+                    logger.debug("Discovered TP-Link router at %s", ip)
                     return ip
-        except (httpx.HTTPError, OSError):
+        except (httpx.HTTPError, OSError) as exc:
+            logger.debug("Probe %s failed: %s", ip, exc)
             continue
+    logger.debug("Router discovery found no match in %s", candidates)
     return None
 
 
@@ -142,6 +166,7 @@ class XGB430vClient:
 
     def login(self, username: str, password: str, *, force_takeover: bool = True) -> None:
         """Authenticate via `/cgi/getGDPRParm` -> `/cgi_gdpr?9` (`/cgi/login`) -> `GET /`."""
+        logger.debug("Logging in to %s as user=%r (force_takeover=%s)", self.base_url, username, force_takeover)
         self.encryptor = GdprEncryptor()
         params = self._fetch_gdpr_params()
         self.encryptor.set_rsa_key(params["nn"], params["ee"])
@@ -150,6 +175,7 @@ class XGB430vClient:
 
         is_logined, is_busy = self._check_busy()
         if is_busy and not force_takeover:
+            logger.debug("Login aborted for %s: router session busy", self.base_url)
             raise SessionBusyError("Another admin/user session is currently active on the router")
         _ = is_logined
 
@@ -174,12 +200,14 @@ class XGB430vClient:
             headers={"Content-Type": "text/plain"},
         )
         if resp.status_code != 200:
+            logger.debug("Login HTTP error for %s: status=%s", self.base_url, resp.status_code)
             raise AuthError(f"Login HTTP error {resp.status_code}")
 
         decrypted = self.encryptor.aes_decrypt_raw(resp.text)
         ret_match = _RE_RET.search(decrypted)
         ret_code = int(ret_match.group(1)) if ret_match else -1
         if ret_code != 0:
+            logger.debug("Login rejected by %s for user=%r: $.ret=%s", self.base_url, username, ret_code)
             if ret_code == 71233:
                 raise AuthError("Incorrect username or password (error 71233)")
             if ret_code == 71234:
@@ -198,11 +226,13 @@ class XGB430vClient:
         self.token = tok_match.group(1)
         self.username = username
         self._logged_in = True
+        logger.debug("Authenticated to %s as user=%r", self.base_url, username)
 
     def logout(self) -> None:
         """Terminate the active router web session cleanly."""
         if not self._logged_in:
             return
+        logger.debug("Logging out from %s (user=%r)", self.base_url, self.username)
         try:
             self.dm_cgi("/cgi/logout")
         finally:
@@ -217,6 +247,7 @@ class XGB430vClient:
     ) -> Any:
         if not self._logged_in:
             raise RouterError("Not logged in")
+        started = time.monotonic()
         envelope = {
             "data": _stringify_values(data or {}),
             "operation": operation,
@@ -232,6 +263,15 @@ class XGB430vClient:
             "/cgi_gdpr?9",
             content=enc.to_wire().encode("ascii"),
             headers=headers,
+        )
+        elapsed_ms = (time.monotonic() - started) * 1000.0
+        logger.debug(
+            "DM %s %s payload=%s status=%s (%.1f ms)",
+            operation,
+            oid,
+            _redact_payload(data),
+            resp.status_code,
+            elapsed_ms,
         )
         if resp.status_code != 200:
             raise RouterError(f"{operation} {oid} failed with HTTP {resp.status_code}")
@@ -277,6 +317,7 @@ class XGB430vClient:
     def fetch_oid_flags(self) -> dict[str, str]:
         """Read compile-time INCLUDE_* flags from /js/oid_str.js."""
         resp = self._http.get("/js/oid_str.js")
+        logger.debug("GET /js/oid_str.js status=%s size=%s", resp.status_code, len(resp.content))
         if resp.status_code != 200:
             return {}
         flags: dict[str, str] = {}
@@ -289,6 +330,7 @@ class XGB430vClient:
         if not self._logged_in:
             raise RouterError("Not logged in")
         resp = self._http.get(path)
+        logger.debug("GET %s status=%s bytes=%s", path, resp.status_code, len(resp.content))
         if resp.status_code != 200:
             raise RouterError(f"GET {path} failed with HTTP {resp.status_code}")
         return resp.content

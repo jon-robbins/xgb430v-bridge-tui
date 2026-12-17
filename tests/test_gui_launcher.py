@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import logging
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,6 +11,8 @@ from typing import Any
 
 import pytest
 
+from xgb430v_bridge.backup import decrypt_backup, extract_credentials
+from xgb430v_bridge.client import _redact_payload
 from xgb430v_bridge.gui import (
     WEBVIEW2_URL,
     PyWebViewDialogProvider,
@@ -19,6 +22,18 @@ from xgb430v_bridge.gui import (
     normalize_dialog_result,
     resolve_assets_dir,
 )
+
+
+@pytest.fixture(autouse=True)
+def _clean_debug_env_and_logger(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Keep ROUTERRECLAIM_DEBUG and package logger state isolated across launcher tests."""
+    monkeypatch.delenv("ROUTERRECLAIM_DEBUG", raising=False)
+    pkg_logger = logging.getLogger("xgb430v_bridge")
+    prev_level = pkg_logger.level
+    prev_handlers = list(pkg_logger.handlers)
+    yield
+    pkg_logger.setLevel(prev_level)
+    pkg_logger.handlers = prev_handlers
 
 
 def test_gui_module_does_not_import_webview_at_import_time() -> None:
@@ -199,3 +214,167 @@ def test_main_win32_exception_shows_webview2_messagebox_and_disconnects(
     # Also exercise _show_windows_error directly
     _show_windows_error("Title", "Body")
     assert len(msgbox_calls) == 2
+
+
+def _patch_fake_webview(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], dict[str, Any]]:
+    created_kwargs: dict[str, Any] = {}
+    start_kwargs: dict[str, Any] = {}
+
+    def fake_create_window(**kwargs: Any) -> Any:
+        created_kwargs.update(kwargs)
+        return object()
+
+    def fake_start(**kwargs: Any) -> None:
+        start_kwargs.update(kwargs)
+
+    fake_webview = SimpleNamespace(
+        FileDialog=SimpleNamespace(OPEN=10, SAVE=20),
+        create_window=fake_create_window,
+        start=fake_start,
+    )
+    monkeypatch.setitem(sys.modules, "webview", fake_webview)
+    return created_kwargs, start_kwargs
+
+
+def test_debug_devtools_verbose_and_env_var_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    pkg_logger = logging.getLogger("xgb430v_bridge")
+
+    # --debug enables both DevTools and DEBUG logging
+    created, started = _patch_fake_webview(monkeypatch)
+    assert main(["--debug"]) == 0
+    assert started == {"debug": True}
+    assert pkg_logger.level == logging.DEBUG
+    assert "[DEBUG]" in created["title"]
+
+    # Reset logger and test ROUTERRECLAIM_DEBUG=1
+    pkg_logger.setLevel(logging.NOTSET)
+    monkeypatch.setenv("ROUTERRECLAIM_DEBUG", "1")
+    created, started = _patch_fake_webview(monkeypatch)
+    assert main([]) == 0
+    assert started == {"debug": True}
+    assert pkg_logger.level == logging.DEBUG
+    assert "[DEBUG]" in created["title"]
+
+    # --devtools enables DevTools without DEBUG python logging
+    monkeypatch.delenv("ROUTERRECLAIM_DEBUG", raising=False)
+    pkg_logger.setLevel(logging.NOTSET)
+    created, started = _patch_fake_webview(monkeypatch)
+    assert main(["--devtools"]) == 0
+    assert started == {"debug": True}
+    assert pkg_logger.level != logging.DEBUG
+    assert "[DEBUG]" in created["title"]
+
+    # --verbose sets DEBUG python logging without opening DevTools
+    pkg_logger.setLevel(logging.NOTSET)
+    created, started = _patch_fake_webview(monkeypatch)
+    assert main(["--verbose"]) == 0
+    assert started == {"debug": False}
+    assert pkg_logger.level == logging.DEBUG
+    assert "[DEBUG]" in created["title"]
+
+
+def test_host_and_lang_overrides_in_bootstrap(monkeypatch: pytest.MonkeyPatch) -> None:
+    created, _started = _patch_fake_webview(monkeypatch)
+    assert main(["--host", "192.168.200.1", "--lang", "es"]) == 0
+    ctrl = created["js_api"]
+    boot = ctrl.bootstrap()
+    assert boot["ok"] is True
+    assert boot["discovered_host"] == "192.168.200.1"
+    assert boot["locale"]["lang"] == "es"
+
+
+def test_mock_and_mock_state_end_to_end_controller(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    created, _started = _patch_fake_webview(monkeypatch)
+    assert main(["--mock"]) == 0
+    assert created["title"] == "RouterReclaim [MOCK]"
+
+    ctrl = created["js_api"]
+    boot = ctrl.bootstrap()
+    assert boot["discovered_host"] == "192.168.1.1"
+
+    conn = ctrl.connect("", "any-test-pw")
+    assert conn["ok"] is True
+    assert conn["initial_tab"] == "reclaim"
+    assert conn["status"]["security"]["cwmp_enabled"] is True
+
+    assert ctrl.set_cwmp(False)["status"]["security"]["cwmp_enabled"] is False
+    assert ctrl.set_remote_service("remote_web", False)["status"]["security"]["remote_web_enabled"] is False
+    assert ctrl.set_remote_service("telnet", False)["status"]["security"]["telnet_enabled"] is False
+    assert ctrl.set_remote_service("ssh", True)["status"]["security"]["ssh_enabled"] is True
+
+    bridged_res = ctrl.apply_bridge("ETH__4", "20", "0")
+    assert bridged_res["ok"] is True
+    assert bridged_res["status"]["mode"]["is_bridged"] is True
+
+    reverted_res = ctrl.revert_bridge_mode("")
+    assert reverted_res["ok"] is True
+    assert reverted_res["status"]["mode"]["is_bridged"] is False
+
+    rot = ctrl.rotate_admin_password("NewMockPass123!")
+    assert rot["ok"] is True
+    assert rot["status"]["security"]["admin_default_pwd"] is False
+
+    # Test backup download + decrypt roundtrip via mock dialog save path
+    save_file = tmp_path / "mock-backup.bin"
+    ctrl._dialogs = SimpleNamespace(
+        open_file=lambda *_a, **_kw: None,
+        save_file=lambda *_a, **_kw: save_file,
+    )
+    saved = ctrl.save_backup()
+    assert saved["ok"] is True
+    creds = extract_credentials(decrypt_backup(save_file.read_bytes()))
+    assert creds.pppoe[0].username == "demo001@digi"
+
+    # Also test --mock-state bridged + --debug title tag
+    created2, started2 = _patch_fake_webview(monkeypatch)
+    assert main(["--mock-state", "bridged", "--debug"]) == 0
+    assert created2["title"] == "RouterReclaim [MOCK · DEBUG]"
+    assert started2 == {"debug": True}
+    ctrl2 = created2["js_api"]
+    assert ctrl2.bootstrap()["discovered_host"] == "192.168.200.1"
+    conn2 = ctrl2.connect("", "any-pw")
+    assert conn2["initial_tab"] == "overview"
+    assert conn2["status"]["mode"]["is_bridged"] is True
+
+
+def test_dump_html_to_stdout_and_file_without_webview(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setitem(sys.modules, "webview", None)
+
+    assert main(["--dump-html"]) == 0
+    stdout_html = capsys.readouterr().out
+    assert "RouterReclaim" in stdout_html
+    assert "/*__INLINE_CSS__*/" not in stdout_html
+
+    out_path = tmp_path / "bundle.html"
+    assert main(["--dump-html", str(out_path)]) == 0
+    assert out_path.read_text(encoding="utf-8") == stdout_html
+
+
+def test_redact_payload_masks_secrets_only() -> None:
+    redacted = _redact_payload(
+        {
+            "Passwd": "topsecret",
+            "pwd": "123",
+            "password": "abc",
+            "TokenID": "tok-xyz",
+            "secretKey": "k",
+            "enableCWMP": "0",
+            "vlanID": "20",
+            "alias": "LAN5",
+        }
+    )
+    assert redacted["Passwd"] == "***"
+    assert redacted["pwd"] == "***"
+    assert redacted["password"] == "***"
+    assert redacted["TokenID"] == "***"
+    assert redacted["secretKey"] == "***"
+    assert redacted["enableCWMP"] == "0"
+    assert redacted["vlanID"] == "20"
+    assert redacted["alias"] == "LAN5"
