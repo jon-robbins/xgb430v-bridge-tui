@@ -9,7 +9,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 import httpx
 
@@ -46,6 +46,9 @@ from xgb430v_bridge.operations import (
     revert_bridge,
     rotate_password,
     set_cwmp_enabled,
+    set_remote_web_enabled,
+    set_ssh_enabled,
+    set_telnet_enabled,
     set_wifi_enabled,
     smart_login,
     validate_router_password,
@@ -215,6 +218,9 @@ def _serialize_status(status: RouterStatus, role: str, host: str) -> dict[str, A
         "security": {
             "cwmp_enabled": cwmp_enabled,
             "acs_url_set": bool(status.acs_url_set),
+            "remote_web_enabled": remote_flags["http_remote"] or remote_flags["https_remote"],
+            "telnet_enabled": remote_flags["telnet_local"] or remote_flags["telnet_remote"],
+            "ssh_enabled": remote_flags["ssh_local"] or remote_flags["ssh_remote"],
             "remote_open_count": remote_open_count,
             "remote_flags": remote_flags,
             "admin_default_pwd": status.admin_default_pwd == "1",
@@ -397,25 +403,26 @@ class GuiController:
 
         return self._run_connected(_op)
 
-    def close_remote_access(self) -> dict[str, Any]:
-        """Permanently disable remote HTTP/HTTPS, Telnet, and SSH interfaces."""
+    _REMOTE_SERVICE_SETTERS: ClassVar[dict[str, Callable[..., list[str]]]] = {
+        "remote_web": set_remote_web_enabled,
+        "telnet": set_telnet_enabled,
+        "ssh": set_ssh_enabled,
+    }
+
+    def set_remote_service(self, service: str, enabled: bool) -> dict[str, Any]:
+        """Enable (safely) or block an individual remote or debug management service."""
+        setter = self._REMOTE_SERVICE_SETTERS.get(service)
+        if setter is None:
+            return _error_payload("invalid_input", f"Unknown remote service: {service}")
 
         def _op(client: Any) -> dict[str, Any]:
-            actions = harden_router(
-                client,
-                disable_cwmp=False,
-                disable_remote_http=True,
-                disable_telnet=True,
-                disable_ssh=True,
-                disable_wifi=False,
-                dry_run=False,
-            )
+            actions = setter(client, enabled=bool(enabled), dry_run=False)
             status_dict = self._status_dict_locked(client)
             return {
                 "ok": True,
                 "actions": actions,
                 "status": status_dict,
-                "prompt_rotate_admin": status_dict["security"]["admin_default_pwd"],
+                "prompt_rotate_admin": (not enabled) and status_dict["security"]["admin_default_pwd"],
             }
 
         return self._run_connected(_op)

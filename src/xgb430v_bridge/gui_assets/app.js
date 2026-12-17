@@ -653,6 +653,50 @@
     });
   }
 
+  const REMOTE_SERVICES = [
+    {
+      service: "remote_web",
+      secKey: "remote_web_enabled",
+      dotId: "remote-web-dot",
+      textId: "remote-web-state-text",
+      switchId: "switch-remote-web",
+      disableTitleKey: "modal_remote_web_disable_title",
+      disableBodyKey: "modal_remote_web_disable_body",
+      enableTitleKey: "modal_remote_web_enable_title",
+      enableBodyKey: "modal_remote_web_enable_body",
+    },
+    {
+      service: "telnet",
+      secKey: "telnet_enabled",
+      dotId: "telnet-dot",
+      textId: "telnet-state-text",
+      switchId: "switch-telnet",
+      disableTitleKey: "modal_telnet_disable_title",
+      disableBodyKey: "modal_telnet_disable_body",
+      enableTitleKey: "modal_telnet_enable_title",
+      enableBodyKey: "modal_telnet_enable_body",
+    },
+    {
+      service: "ssh",
+      secKey: "ssh_enabled",
+      dotId: "ssh-dot",
+      textId: "ssh-state-text",
+      switchId: "switch-ssh",
+      disableTitleKey: "modal_ssh_disable_title",
+      disableBodyKey: "modal_ssh_disable_body",
+      enableTitleKey: "modal_ssh_enable_title",
+      enableBodyKey: "modal_ssh_enable_body",
+    },
+  ];
+
+  function renderProtectionSwitch(dotId, textId, switchId, blocked) {
+    $(dotId).className = `s-dot ${blocked ? "ok" : "warn"}`;
+    $(textId).textContent = blocked ? t("state_blocked") : t("state_allowed");
+    const sw = $(switchId);
+    sw.classList.toggle("on", blocked);
+    sw.setAttribute("aria-checked", blocked ? "true" : "false");
+  }
+
   function renderReclaimPane(s) {
     const sec = s.security || {};
     const cwmpOn = Boolean(sec.cwmp_enabled);
@@ -665,25 +709,11 @@
     lockBtn.disabled = allLocked;
     lockBtn.classList.toggle("btn-primary", !allLocked);
 
-    // "Block ISP remote control" switch: ON (blue) + green Blocked = safe
-    const cwmpBlocked = !cwmpOn;
-    $("cwmp-dot").className = `s-dot ${cwmpBlocked ? "ok" : "warn"}`;
-    $("cwmp-state-text").textContent = cwmpBlocked ? t("state_blocked") : t("state_allowed");
-    const cwmpSwitch = $("switch-cwmp");
-    cwmpSwitch.classList.toggle("on", cwmpBlocked);
-    cwmpSwitch.setAttribute("aria-checked", cwmpBlocked ? "true" : "false");
-
-    // "Block remote web & debug shells" switch: lock-only (ON + disabled once locked)
-    const remoteBlocked = openCount === 0;
-    $("remote-dot").className = `s-dot ${remoteBlocked ? "ok" : "warn"}`;
-    $("remote-state-text").textContent = remoteBlocked
-      ? t("state_blocked")
-      : t("state_open_count", { count: openCount });
-    const remoteSwitch = $("switch-remote");
-    remoteSwitch.classList.toggle("on", remoteBlocked);
-    remoteSwitch.setAttribute("aria-checked", remoteBlocked ? "true" : "false");
-    remoteSwitch.disabled = remoteBlocked;
-    remoteSwitch.title = remoteBlocked ? t("sec_remote_locked_tip") : "";
+    // Operator & remote access switches: ON (blue) + green Blocked = safe
+    renderProtectionSwitch("cwmp-dot", "cwmp-state-text", "switch-cwmp", !cwmpOn);
+    REMOTE_SERVICES.forEach((cfg) => {
+      renderProtectionSwitch(cfg.dotId, cfg.textId, cfg.switchId, !Boolean(sec[cfg.secKey]));
+    });
 
     // Default admin password indicator
     $("admin-pwd-indicator").classList.toggle("hidden", !sec.admin_default_pwd);
@@ -1724,32 +1754,32 @@
       });
     });
 
-    $("switch-remote").addEventListener("click", () => {
-      if (!state.status) {
-        return;
-      }
-      const openCount = Number((state.status.security && state.status.security.remote_open_count) || 0);
-      if (openCount === 0) {
-        return;
-      }
-      openConfirmModal({
-        titleKey: "modal_close_remote_title",
-        bodyKey: "modal_close_remote_body",
-        confirmKey: "btn_close_all",
-        onConfirm: async (notice) => {
-          const res = await callApi("close_remote_access");
-          if (!res || !res.ok) {
-            return showModalOrSessionError(res, notice);
-          }
-          state.status = res.status;
-          renderWorkspace();
-          if (res.prompt_rotate_admin) {
-            closeModal(true);
-            openDefaultPwdPromptModal();
-            return true;
-          }
-          return false;
-        },
+    REMOTE_SERVICES.forEach((cfg) => {
+      $(cfg.switchId).addEventListener("click", () => {
+        if (!state.status) {
+          return;
+        }
+        const currentlyEnabled = Boolean(state.status.security && state.status.security[cfg.secKey]);
+        const nextEnable = !currentlyEnabled;
+        openConfirmModal({
+          titleKey: nextEnable ? cfg.enableTitleKey : cfg.disableTitleKey,
+          bodyKey: nextEnable ? cfg.enableBodyKey : cfg.disableBodyKey,
+          confirmKey: "btn_confirm",
+          onConfirm: async (notice) => {
+            const res = await callApi("set_remote_service", cfg.service, nextEnable);
+            if (!res || !res.ok) {
+              return showModalOrSessionError(res, notice);
+            }
+            state.status = res.status;
+            renderWorkspace();
+            if (res.prompt_rotate_admin) {
+              closeModal(true);
+              openDefaultPwdPromptModal();
+              return true;
+            }
+            return false;
+          },
+        });
       });
     });
 

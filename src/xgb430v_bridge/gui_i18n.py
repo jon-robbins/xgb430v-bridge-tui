@@ -89,15 +89,15 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "sec_cwmp_tech": "ISP remote-management protocol (TR-069 / CWMP)",
         "state_allowed": "Allowed",
         "state_blocked": "Blocked",
-        "sec_remote_title": "Block remote web & debug shells",
-        "sec_remote_overview": "Locks external web admin, Telnet, and SSH (factory reset restores).",
-        "sec_remote_tech": "External HTTP/S, Telnet & SSH · Lock-only",
-        "sec_remote_locked_tip": (
-            "Locked off for safety — hold the rear Reset pinhole for 10 s to restore factory defaults."
-        ),
-        "state_open_count": "{count} open",
-        "state_closed": "Closed",
-        "btn_close_all": "Close All",
+        "sec_remote_web_title": "Block remote web admin",
+        "sec_remote_web_overview": "Stops router login from outside your home network.",
+        "sec_remote_web_tech": "External HTTP/HTTPS · Re-enables as HTTPS only",
+        "sec_telnet_title": "Block Telnet",
+        "sec_telnet_overview": "Disables unencrypted plaintext command-line shell access.",
+        "sec_telnet_tech": "Legacy remote shell · Re-enables on local LAN only",
+        "sec_ssh_title": "Block SSH",
+        "sec_ssh_overview": "Disables encrypted shell login unless you need local CLI access.",
+        "sec_ssh_tech": "Encrypted shell · Re-enables on local LAN only",
         "sec_admin_pwd_title": "Hidden DIGI admin account",
         "sec_admin_pwd_overview": (
             "DIGI provisions a hidden 'admin' account with full router control. Replace its "
@@ -160,7 +160,7 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         # Modals & guardrails
         "modal_lock_all_title": "Lock down all remote access?",
         "modal_lock_all_body": (
-            "Disables DIGI TR-069 / CWMP and permanently locks remote HTTP/S, Telnet, and SSH. "
+            "Disables DIGI TR-069 / CWMP and blocks remote HTTP/S, Telnet, and SSH. "
             "Local web access and Wi-Fi stay active."
         ),
         "modal_cwmp_disable_title": "Block ISP remote control?",
@@ -171,9 +171,29 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "modal_cwmp_enable_body": (
             "Lets DIGI servers manage this router again and may overwrite your settings."
         ),
-        "modal_close_remote_title": "Close remote web, Telnet, and SSH?",
-        "modal_close_remote_body": (
-            "Turns off remote HTTP/S, Telnet, and SSH. Lock-only — cannot be re-enabled here."
+        "modal_remote_web_disable_title": "Block remote web admin?",
+        "modal_remote_web_disable_body": (
+            "Turns off external HTTP and HTTPS router login while keeping local access active."
+        ),
+        "modal_remote_web_enable_title": "Allow remote web admin?",
+        "modal_remote_web_enable_body": (
+            "Enables HTTPS-only remote login with Referer checks. Leave blocked unless needed."
+        ),
+        "modal_telnet_disable_title": "Block Telnet access?",
+        "modal_telnet_disable_body": (
+            "Turns off both local and remote Telnet shells on the router."
+        ),
+        "modal_telnet_enable_title": "Allow local Telnet access?",
+        "modal_telnet_enable_body": (
+            "Turns on plaintext Telnet on your home LAN only. Remote Telnet stays disabled."
+        ),
+        "modal_ssh_disable_title": "Block SSH access?",
+        "modal_ssh_disable_body": (
+            "Turns off both local and remote SSH shell access on the router."
+        ),
+        "modal_ssh_enable_title": "Allow local SSH access?",
+        "modal_ssh_enable_body": (
+            "Turns on SSH on your home LAN only. Remote SSH stays disabled."
         ),
         "modal_default_pwd_prompt_title": "Update default admin password?",
         "modal_default_pwd_prompt_body": (
@@ -323,15 +343,15 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "sec_cwmp_tech": "Protocol de gestió remota de l'ISP (TR-069 / CWMP)",
         "state_allowed": "Permès",
         "state_blocked": "Bloquejat",
-        "sec_remote_title": "Bloqueja la web remota i depuració",
-        "sec_remote_overview": "Bloqueja web externa, Telnet i SSH (el botó Reset els restaura).",
-        "sec_remote_tech": "HTTP/S extern, Telnet i SSH · Només bloqueig",
-        "sec_remote_locked_tip": (
-            "Bloquejat per seguretat — prem el botó Reset posterior 10 s per restaurar valors de fàbrica."
-        ),
-        "state_open_count": "{count} oberts",
-        "state_closed": "Tancat",
-        "btn_close_all": "Tanca-ho tot",
+        "sec_remote_web_title": "Bloqueja l'administració web remota",
+        "sec_remote_web_overview": "Impedeix iniciar sessió al router des de fora de casa.",
+        "sec_remote_web_tech": "HTTP/HTTPS extern · Només HTTPS si es reactiva",
+        "sec_telnet_title": "Bloqueja Telnet",
+        "sec_telnet_overview": "Desactiva l'accés de consola sense xifrar en text pla.",
+        "sec_telnet_tech": "Consola remota antiga · Només LAN local si es reactiva",
+        "sec_ssh_title": "Bloqueja SSH",
+        "sec_ssh_overview": "Desactiva la consola xifrada llevat que necessitis CLI local.",
+        "sec_ssh_tech": "Consola xifrada · Només LAN local si es reactiva",
         "sec_admin_pwd_title": "Compte ocult «admin» de DIGI",
         "sec_admin_pwd_overview": (
             "DIGI inclou un compte ocult «admin» amb control total. Substitueix-ne la contrasenya "
@@ -394,7 +414,7 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         # Modals & guardrails
         "modal_lock_all_title": "Bloquejar tot l'accés remot?",
         "modal_lock_all_body": (
-            "Desactiva TR-069 / CWMP i tanca permanentment HTTP/S remot, Telnet i SSH. "
+            "Desactiva TR-069 / CWMP i bloqueja HTTP/S remot, Telnet i SSH. "
             "L'accés local i la Wi-Fi es mantenen."
         ),
         "modal_cwmp_disable_title": "Bloquejar el control remot de l'ISP?",
@@ -405,9 +425,29 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "modal_cwmp_enable_body": (
             "Permet que DIGI gestioni el router de nou i pugui sobreescriure ajustos."
         ),
-        "modal_close_remote_title": "Tancar web remota, Telnet i SSH?",
-        "modal_close_remote_body": (
-            "Desactiva HTTP/S remot, Telnet i SSH. Només bloqueig — no es pot reactivar aquí."
+        "modal_remote_web_disable_title": "Bloquejar la web remota?",
+        "modal_remote_web_disable_body": (
+            "Desactiva l'accés web extern per HTTP i HTTPS mantenint l'accés local actiu."
+        ),
+        "modal_remote_web_enable_title": "Permetre la web remota?",
+        "modal_remote_web_enable_body": (
+            "Activa l'accés remot només per HTTPS amb comprovació Referer."
+        ),
+        "modal_telnet_disable_title": "Bloquejar l'accés Telnet?",
+        "modal_telnet_disable_body": (
+            "Desactiva les consoles Telnet locals i remotes al router."
+        ),
+        "modal_telnet_enable_title": "Permetre l'accés Telnet local?",
+        "modal_telnet_enable_body": (
+            "Activa Telnet en text pla només a la teva xarxa local. El Telnet remot segueix desactivat."
+        ),
+        "modal_ssh_disable_title": "Bloquejar l'accés SSH?",
+        "modal_ssh_disable_body": (
+            "Desactiva les consoles SSH locals i remotes al router."
+        ),
+        "modal_ssh_enable_title": "Permetre l'accés SSH local?",
+        "modal_ssh_enable_body": (
+            "Activa SSH només a la teva xarxa local. L'SSH remot segueix desactivat."
         ),
         "modal_default_pwd_prompt_title": "Actualitzar la contrasenya d'admin?",
         "modal_default_pwd_prompt_body": (
@@ -556,15 +596,15 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "sec_cwmp_tech": "Protocolo de gestión remota del ISP (TR-069 / CWMP)",
         "state_allowed": "Permitido",
         "state_blocked": "Bloqueado",
-        "sec_remote_title": "Bloquear web remota y depuración",
-        "sec_remote_overview": "Bloquea web externa, Telnet y SSH (el botón Reset los restaura).",
-        "sec_remote_tech": "HTTP/S externo, Telnet y SSH · Solo bloqueo",
-        "sec_remote_locked_tip": (
-            "Bloqueado por seguridad — pulsa el botón Reset trasero 10 s para restaurar valores de fábrica."
-        ),
-        "state_open_count": "{count} abiertos",
-        "state_closed": "Cerrado",
-        "btn_close_all": "Cerrar todo",
+        "sec_remote_web_title": "Bloquear administración web remota",
+        "sec_remote_web_overview": "Impide iniciar sesión en el router desde fuera de tu red.",
+        "sec_remote_web_tech": "HTTP/HTTPS externo · Solo HTTPS al reactivar",
+        "sec_telnet_title": "Bloquear Telnet",
+        "sec_telnet_overview": "Desactiva el acceso de consola sin cifrar en texto plano.",
+        "sec_telnet_tech": "Consola remota clásica · Solo LAN local al reactivar",
+        "sec_ssh_title": "Bloquear SSH",
+        "sec_ssh_overview": "Desactiva la consola cifrada salvo que necesites CLI local.",
+        "sec_ssh_tech": "Consola cifrada · Solo LAN local al reactivar",
         "sec_admin_pwd_title": "Cuenta oculta «admin» de DIGI",
         "sec_admin_pwd_overview": (
             "DIGI incluye una cuenta oculta «admin» con control total. Reemplaza su contraseña de "
@@ -627,7 +667,7 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         # Modals & guardrails
         "modal_lock_all_title": "¿Bloquear todo el acceso remoto?",
         "modal_lock_all_body": (
-            "Desactiva TR-069 / CWMP y cierra permanentemente HTTP/S remoto, Telnet y SSH. "
+            "Desactiva TR-069 / CWMP y bloquea HTTP/S remoto, Telnet y SSH. "
             "El acceso local y el Wi-Fi siguen activos."
         ),
         "modal_cwmp_disable_title": "¿Bloquear el control remoto del ISP?",
@@ -638,9 +678,29 @@ GUI_TRANSLATIONS: dict[str, dict[str, str]] = {
         "modal_cwmp_enable_body": (
             "Permite que DIGI gestione el router de nuevo y pueda sobrescribir tus ajustes."
         ),
-        "modal_close_remote_title": "¿Cerrar web remota, Telnet y SSH?",
-        "modal_close_remote_body": (
-            "Desactiva HTTP/S remoto, Telnet y SSH. Solo bloqueo — no se puede reactivar aquí."
+        "modal_remote_web_disable_title": "¿Bloquear la web remota?",
+        "modal_remote_web_disable_body": (
+            "Desactiva el inicio de sesión externo por HTTP y HTTPS manteniendo el acceso local."
+        ),
+        "modal_remote_web_enable_title": "¿Permitir la web remota?",
+        "modal_remote_web_enable_body": (
+            "Activa el acceso remoto solo por HTTPS con comprobación Referer."
+        ),
+        "modal_telnet_disable_title": "¿Bloquear el acceso Telnet?",
+        "modal_telnet_disable_body": (
+            "Desactiva las consolas Telnet locales y remotas del router."
+        ),
+        "modal_telnet_enable_title": "¿Permitir el acceso Telnet local?",
+        "modal_telnet_enable_body": (
+            "Activa Telnet en texto plano solo en tu red local. El Telnet remoto sigue desactivado."
+        ),
+        "modal_ssh_disable_title": "¿Bloquear el acceso SSH?",
+        "modal_ssh_disable_body": (
+            "Desactiva las consolas SSH locales y remotas del router."
+        ),
+        "modal_ssh_enable_title": "¿Permitir el acceso SSH local?",
+        "modal_ssh_enable_body": (
+            "Activa SSH solo en tu red local. El SSH remoto sigue desactivado."
         ),
         "modal_default_pwd_prompt_title": "¿Actualizar la contraseña de admin?",
         "modal_default_pwd_prompt_body": (

@@ -297,26 +297,80 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_remote_title">Remote &amp; debug access</div>
-                <div class="setting-overview" data-i18n="sec_remote_overview">
-                  Permanently locks external web admin, Telnet, and SSH.
+                <div class="setting-title" data-i18n="sec_remote_web_title">Block remote web admin</div>
+                <div class="setting-overview" data-i18n="sec_remote_web_overview">
+                  Stops router login from outside your home network.
                 </div>
-                <div class="setting-tech" data-i18n="sec_remote_tech">Lock-only · HTTP/S, Telnet, SSH</div>
+                <div class="setting-tech" data-i18n="sec_remote_web_tech">External HTTP/HTTPS · Re-enables as HTTPS only</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
-                  <span id="remote-dot" class="s-dot off"></span>
-                  <span id="remote-state-text">—</span>
+                  <span id="remote-web-dot" class="s-dot off"></span>
+                  <span id="remote-web-state-text">—</span>
                 </span>
                 <button
                   type="button"
-                  id="switch-remote"
+                  id="switch-remote-web"
                   class="switch"
                   role="switch"
                   aria-checked="false"
-                  aria-labelledby="remote-switch-label"
+                  aria-labelledby="remote-web-switch-label"
                 >
-                  <span id="remote-switch-label" class="sr-only" data-i18n="sec_remote_title">Block remote web &amp; debug shells</span>
+                  <span id="remote-web-switch-label" class="sr-only" data-i18n="sec_remote_web_title">Block remote web admin</span>
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-title" data-i18n="sec_telnet_title">Block Telnet</div>
+                <div class="setting-overview" data-i18n="sec_telnet_overview">
+                  Disables unencrypted plaintext command-line shell access.
+                </div>
+                <div class="setting-tech" data-i18n="sec_telnet_tech">Legacy remote shell · Re-enables on local LAN only</div>
+              </div>
+              <div class="setting-control">
+                <span class="state-indicator">
+                  <span id="telnet-dot" class="s-dot off"></span>
+                  <span id="telnet-state-text">—</span>
+                </span>
+                <button
+                  type="button"
+                  id="switch-telnet"
+                  class="switch"
+                  role="switch"
+                  aria-checked="false"
+                  aria-labelledby="telnet-switch-label"
+                >
+                  <span id="telnet-switch-label" class="sr-only" data-i18n="sec_telnet_title">Block Telnet</span>
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-title" data-i18n="sec_ssh_title">Block SSH</div>
+                <div class="setting-overview" data-i18n="sec_ssh_overview">
+                  Disables encrypted shell login unless you need local CLI access.
+                </div>
+                <div class="setting-tech" data-i18n="sec_ssh_tech">Encrypted shell · Re-enables on local LAN only</div>
+              </div>
+              <div class="setting-control">
+                <span class="state-indicator">
+                  <span id="ssh-dot" class="s-dot off"></span>
+                  <span id="ssh-state-text">—</span>
+                </span>
+                <button
+                  type="button"
+                  id="switch-ssh"
+                  class="switch"
+                  role="switch"
+                  aria-checked="false"
+                  aria-labelledby="ssh-switch-label"
+                >
+                  <span id="ssh-switch-label" class="sr-only" data-i18n="sec_ssh_title">Block SSH</span>
                   <span class="switch-thumb"></span>
                 </button>
               </div>

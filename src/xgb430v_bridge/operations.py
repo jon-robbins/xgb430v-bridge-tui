@@ -481,6 +481,72 @@ def set_wifi_enabled(
     return actions
 
 
+def set_remote_web_enabled(
+    client: XGB430vClient,
+    *,
+    enabled: bool,
+    dry_run: bool = False,
+) -> list[str]:
+    """Enable HTTPS-only or disable remote HTTP/HTTPS web administration."""
+    payload = (
+        {"httpRemoteEnabled": "0", "httpsRemoteEnabled": "1", "httpRefererCheckEnabled": "1"}
+        if enabled
+        else {"httpRemoteEnabled": "0", "httpsRemoteEnabled": "0", "httpRefererCheckEnabled": "1"}
+    )
+    msg = (
+        "Enable HTTPS remote web admin and keep Referer check enabled (DEV2_HTTP_CFG)"
+        if enabled
+        else "Disable remote HTTP/HTTPS and keep Referer check enabled (DEV2_HTTP_CFG)"
+    )
+    if not dry_run:
+        client.dm_set("DEV2_HTTP_CFG", payload)
+    return [msg]
+
+
+def set_telnet_enabled(
+    client: XGB430vClient,
+    *,
+    enabled: bool,
+    dry_run: bool = False,
+) -> list[str]:
+    """Enable local LAN Telnet only or disable both local and remote Telnet."""
+    payload = (
+        {"telnetLocalEnabled": "1", "telnetRemoteEnabled": "0"}
+        if enabled
+        else {"telnetLocalEnabled": "0", "telnetRemoteEnabled": "0"}
+    )
+    msg = (
+        "Enable local LAN Telnet only (DEV2_TELNET_CFG)"
+        if enabled
+        else "Disable local and remote Telnet (DEV2_TELNET_CFG)"
+    )
+    if not dry_run:
+        client.dm_set("DEV2_TELNET_CFG", payload)
+    return [msg]
+
+
+def set_ssh_enabled(
+    client: XGB430vClient,
+    *,
+    enabled: bool,
+    dry_run: bool = False,
+) -> list[str]:
+    """Enable local LAN SSH only or disable both local and remote SSH."""
+    payload = (
+        {"localEnabled": "1", "remoteEnabled": "0"}
+        if enabled
+        else {"localEnabled": "0", "remoteEnabled": "0"}
+    )
+    msg = (
+        "Enable local LAN SSH only (DEV2_SSH_CFG)"
+        if enabled
+        else "Disable local and remote SSH (DEV2_SSH_CFG)"
+    )
+    if not dry_run:
+        client.dm_set("DEV2_SSH_CFG", payload)
+    return [msg]
+
+
 def harden_router(
     client: XGB430vClient,
     *,
@@ -498,29 +564,13 @@ def harden_router(
         actions.extend(set_cwmp_enabled(client, enabled=False, dry_run=dry_run))
 
     if disable_remote_http:
-        actions.append("Disable remote HTTP/HTTPS and keep Referer check enabled (DEV2_HTTP_CFG)")
-        if not dry_run:
-            client.dm_set(
-                "DEV2_HTTP_CFG",
-                {
-                    "httpRemoteEnabled": "0",
-                    "httpsRemoteEnabled": "0",
-                    "httpRefererCheckEnabled": "1",
-                },
-            )
+        actions.extend(set_remote_web_enabled(client, enabled=False, dry_run=dry_run))
 
     if disable_telnet:
-        actions.append("Disable local and remote Telnet (DEV2_TELNET_CFG)")
-        if not dry_run:
-            client.dm_set(
-                "DEV2_TELNET_CFG",
-                {"telnetLocalEnabled": "0", "telnetRemoteEnabled": "0"},
-            )
+        actions.extend(set_telnet_enabled(client, enabled=False, dry_run=dry_run))
 
     if disable_ssh:
-        actions.append("Disable local and remote SSH (DEV2_SSH_CFG)")
-        if not dry_run:
-            client.dm_set("DEV2_SSH_CFG", {"localEnabled": "0", "remoteEnabled": "0"})
+        actions.extend(set_ssh_enabled(client, enabled=False, dry_run=dry_run))
 
     if disable_wifi:
         actions.extend(set_wifi_enabled(client, enabled=False, dry_run=dry_run))

@@ -22,6 +22,9 @@ from xgb430v_bridge.operations import (
     parse_eth_port_map,
     revert_bridge,
     set_cwmp_enabled,
+    set_remote_web_enabled,
+    set_ssh_enabled,
+    set_telnet_enabled,
     set_wifi_enabled,
     smart_login,
     validate_router_password,
@@ -337,3 +340,28 @@ def test_fetch_status_resolves_xtp_ifname_alias_and_max_bitrate_links() -> None:
     assert eth_port_speed_mbps(st, "ETH__2") == 100
     assert eth_port_speed_mbps(st, "ETH__4") == 2500
     assert active_mgmt_lan_ports(st, exclude_eth="ETH__4") == ["LAN3"]
+
+
+def test_set_remote_services_toggle_safely_and_support_dry_run() -> None:
+    client = FakeClient()
+
+    assert len(set_remote_web_enabled(client, enabled=False, dry_run=True)) == 1  # type: ignore[arg-type]
+    assert len(set_telnet_enabled(client, enabled=True, dry_run=True)) == 1  # type: ignore[arg-type]
+    assert len(set_ssh_enabled(client, enabled=True, dry_run=True)) == 1  # type: ignore[arg-type]
+    assert client.calls == []
+
+    set_remote_web_enabled(client, enabled=False, dry_run=False)  # type: ignore[arg-type]
+    set_remote_web_enabled(client, enabled=True, dry_run=False)  # type: ignore[arg-type]
+    set_telnet_enabled(client, enabled=False, dry_run=False)  # type: ignore[arg-type]
+    set_telnet_enabled(client, enabled=True, dry_run=False)  # type: ignore[arg-type]
+    set_ssh_enabled(client, enabled=False, dry_run=False)  # type: ignore[arg-type]
+    set_ssh_enabled(client, enabled=True, dry_run=False)  # type: ignore[arg-type]
+
+    assert client.calls == [
+        ("set", "DEV2_HTTP_CFG", {"httpRemoteEnabled": "0", "httpsRemoteEnabled": "0", "httpRefererCheckEnabled": "1"}),
+        ("set", "DEV2_HTTP_CFG", {"httpRemoteEnabled": "0", "httpsRemoteEnabled": "1", "httpRefererCheckEnabled": "1"}),
+        ("set", "DEV2_TELNET_CFG", {"telnetLocalEnabled": "0", "telnetRemoteEnabled": "0"}),
+        ("set", "DEV2_TELNET_CFG", {"telnetLocalEnabled": "1", "telnetRemoteEnabled": "0"}),
+        ("set", "DEV2_SSH_CFG", {"localEnabled": "0", "remoteEnabled": "0"}),
+        ("set", "DEV2_SSH_CFG", {"localEnabled": "1", "remoteEnabled": "0"}),
+    ]

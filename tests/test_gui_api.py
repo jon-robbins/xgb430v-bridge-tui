@@ -332,10 +332,36 @@ def test_lock_down_all_cwmp_remote_access_and_wifi_toggles() -> None:
     assert cwmp_on["ok"] is True
     assert cwmp_on["status"]["security"]["cwmp_enabled"] is True
 
-    remote_closed = ctrl.close_remote_access()
-    assert remote_closed["ok"] is True
-    assert remote_closed["status"]["security"]["remote_open_count"] == 0
-    assert remote_closed["status"]["security"]["cwmp_enabled"] is True
+    bad_svc = ctrl.set_remote_service("ftp", False)
+    assert bad_svc["ok"] is False
+    assert bad_svc["error_code"] == "invalid_input"
+
+    # Disable all individual services (starts with https_remote=1, telnet_local=1, ssh=0)
+    assert ctrl.set_remote_service("remote_web", False)["status"]["security"]["remote_web_enabled"] is False
+    assert ctrl.set_remote_service("telnet", False)["status"]["security"]["telnet_enabled"] is False
+    ssh_on = ctrl.set_remote_service("ssh", True)
+    assert ssh_on["ok"] is True
+    assert ssh_on["status"]["security"]["ssh_enabled"] is True
+    assert fake.ssh_local == "1"
+    assert fake.ssh_remote == "0"
+
+    # Turn them back on cleanly and back off safely
+    web_on = ctrl.set_remote_service("remote_web", True)
+    assert web_on["status"]["security"]["remote_web_enabled"] is True
+    assert fake.http_remote == "0"
+    assert fake.https_remote == "1"
+
+    telnet_on = ctrl.set_remote_service("telnet", True)
+    assert telnet_on["status"]["security"]["telnet_enabled"] is True
+    assert fake.telnet_local == "1"
+    assert fake.telnet_remote == "0"
+
+    for svc in ("remote_web", "telnet", "ssh"):
+        closed = ctrl.set_remote_service(svc, False)
+        assert closed["ok"] is True
+        assert closed["status"]["security"][f"{svc}_enabled"] is False
+    assert closed["status"]["security"]["remote_open_count"] == 0
+    assert closed["status"]["security"]["cwmp_enabled"] is True
 
     locked = ctrl.lock_down_all()
     assert locked["ok"] is True

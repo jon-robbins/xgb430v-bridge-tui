@@ -11,7 +11,9 @@ _PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
 
 REQUIRED_SETTING_PREFIXES = (
     "sec_cwmp",
-    "sec_remote",
+    "sec_remote_web",
+    "sec_telnet",
+    "sec_ssh",
     "sec_admin_pwd",
     "sec_wifi",
     "bridge_enable",
