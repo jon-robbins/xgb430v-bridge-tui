@@ -38,6 +38,7 @@ from xgb430v_bridge.operations import (
     download_and_decrypt_backup,
     enable_bridge,
     escalate_to_admin,
+    eth_port_speed_mbps,
     eth_port_status,
     fetch_status,
     generate_strong_password,
@@ -127,6 +128,17 @@ def _is_verified_firmware(model: str, firmware_version: str) -> bool:
     ).lower()
 
 
+def _clean_port_name(alias: str) -> str:
+    return re.sub(r"^(LAN)(\d+)$", r"\1 \2", (alias or "").strip(), flags=re.IGNORECASE)
+
+
+def _clean_port_label(alias: str, is_recommended: bool) -> str:
+    name = _clean_port_name(alias)
+    if is_recommended:
+        return f"{name} · Blue WAN/LAN"
+    return name
+
+
 def _serialize_status(status: RouterStatus, role: str, host: str) -> dict[str, Any]:
     """Convert `RouterStatus` into a JSON-serialisable dictionary for the GUI."""
     labels = status.eth_port_labels or ETH_PORT_LABELS
@@ -134,7 +146,12 @@ def _serialize_status(status: RouterStatus, role: str, host: str) -> dict[str, A
     bridge_wan = _active_bridge_wan(status)
     is_bridged = bridge_wan is not None
     bridge_eth = str(bridge_wan.get("boundTSEthList", "")) if bridge_wan else ""
-    bridge_port_label = labels.get(bridge_eth, bridge_eth) if bridge_eth else ""
+    bridge_alias = aliases.get(bridge_eth, bridge_eth) if bridge_eth else ""
+    bridge_port_label = (
+        _clean_port_label(bridge_alias, bridge_eth == status.default_bridge_eth)
+        if bridge_eth
+        else ""
+    )
 
     if bridge_wan and bridge_wan.get("vlanID"):
         vlan_id = str(bridge_wan["vlanID"])
@@ -160,17 +177,22 @@ def _serialize_status(status: RouterStatus, role: str, host: str) -> dict[str, A
     exclude_eth = bridge_eth if is_bridged else status.default_bridge_eth
     wired_mgmt_ports = active_mgmt_lan_ports(status, exclude_eth=exclude_eth)
 
-    ports = [
-        {
-            "eth_id": eth_id,
-            "alias": aliases.get(eth_id, eth_id),
-            "label": label,
-            "is_recommended": eth_id == status.default_bridge_eth,
-            "is_bridged": is_bridged and eth_id == bridge_eth,
-            "status": eth_port_status(status, eth_id, aliases) or "",
-        }
-        for eth_id, label in labels.items()
-    ]
+    ports = []
+    for eth_id in labels:
+        alias = aliases.get(eth_id, eth_id)
+        is_rec = eth_id == status.default_bridge_eth
+        ports.append(
+            {
+                "eth_id": eth_id,
+                "alias": alias,
+                "name": _clean_port_name(alias),
+                "label": _clean_port_label(alias, is_rec),
+                "is_recommended": is_rec,
+                "is_bridged": is_bridged and eth_id == bridge_eth,
+                "status": eth_port_status(status, eth_id, aliases) or "Down",
+                "speed_mbps": eth_port_speed_mbps(status, eth_id, aliases),
+            }
+        )
 
     return {
         "model": status.model,

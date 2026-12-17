@@ -14,7 +14,9 @@ from xgb430v_bridge.operations import (
     detect_pon_internet_vlan,
     download_and_decrypt_backup,
     enable_bridge,
+    eth_port_speed_mbps,
     eth_port_status,
+    fetch_status,
     generate_strong_password,
     harden_router,
     parse_eth_port_map,
@@ -302,3 +304,36 @@ def test_detect_pon_internet_vlan_and_password_generator() -> None:
         generate_strong_password(5)
     with pytest.raises(ValueError):
         generate_strong_password(33)
+
+
+def test_fetch_status_resolves_xtp_ifname_alias_and_max_bitrate_links() -> None:
+    class RealEthClient:
+        def fetch_oid_flags(self) -> dict[str, str]:
+            return {"INCLUDE_WPB_ETH_PORT_MAP": "LAN1_LAN2_LAN3_LAN4_WAN/LAN5"}
+
+        def dm_get(self, oid: str, data: dict[str, Any] | None = None) -> dict[str, Any]:
+            _ = (oid, data)
+            return {}
+
+        def dm_get_list(self, oid: str, data: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+            _ = data
+            if oid != "DEV2_ETH_INTF":
+                return []
+            return [
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN1", "status": "Up", "maxBitRate": "-1"},
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN2", "status": "Up", "maxBitRate": "-1"},
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN3", "status": "Up", "maxBitRate": "100"},
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN4", "status": "Up", "maxBitRate": "-1"},
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN5", "status": "Up", "maxBitRate": "2500"},
+            ]
+
+    st = fetch_status(RealEthClient())  # type: ignore[arg-type]
+    assert eth_port_status(st, "ETH__0") == "Down"
+    assert eth_port_status(st, "ETH__1") == "Down"
+    assert eth_port_status(st, "ETH__2") == "Up"
+    assert eth_port_status(st, "ETH__3") == "Down"
+    assert eth_port_status(st, "ETH__4") == "Up"
+    assert eth_port_speed_mbps(st, "ETH__0") is None
+    assert eth_port_speed_mbps(st, "ETH__2") == 100
+    assert eth_port_speed_mbps(st, "ETH__4") == 2500
+    assert active_mgmt_lan_ports(st, exclude_eth="ETH__4") == ["LAN3"]

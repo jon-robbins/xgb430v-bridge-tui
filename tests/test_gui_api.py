@@ -603,3 +603,32 @@ def test_firmware_verified_flag_for_tested_and_untested_builds() -> None:
     fake_non_pro.model_name = "XGB430v"
     ctrl_non_pro = GuiController(client_factory=lambda host, timeout: fake_non_pro, discover_fn=lambda: None)
     assert ctrl_non_pro.connect("192.168.1.1", "secret-admin-9", "admin")["status"]["firmware_verified"] is False
+
+
+def test_ports_include_live_speed_and_clean_labels_with_xtp_ifname_alias() -> None:
+    fake = FakeRouterClient("192.168.1.1")
+
+    def custom_eth_list(oid: str, data: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        if oid == "DEV2_ETH_INTF":
+            return [
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN1", "status": "Up", "maxBitRate": "-1"},
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN2", "status": "Up", "maxBitRate": "-1"},
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN3", "status": "Up", "maxBitRate": "100"},
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN4", "status": "Up", "maxBitRate": "-1"},
+                {"alias": "cpe-ethintf", "X_TP_IfNameAlias": "LAN5", "status": "Up", "maxBitRate": "2500"},
+            ]
+        return FakeRouterClient.dm_get_list(fake, oid, data)
+
+    fake.dm_get_list = custom_eth_list  # type: ignore[method-assign]
+    ctrl = GuiController(client_factory=lambda host, timeout: fake, discover_fn=lambda: None)
+    res = ctrl.connect("192.168.1.1", "secret-admin-9", "admin")
+    assert res["ok"] is True
+    ports = res["status"]["ports"]
+    assert ports[2]["name"] == "LAN 3"
+    assert ports[2]["status"] == "Up"
+    assert ports[2]["speed_mbps"] == 100
+    assert ports[4]["name"] == "LAN 5"
+    assert ports[4]["label"] == "LAN 5 · Blue WAN/LAN"
+    assert "recommended" not in ports[4]["label"]
+    assert ports[4]["status"] == "Up"
+    assert ports[4]["speed_mbps"] == 2500

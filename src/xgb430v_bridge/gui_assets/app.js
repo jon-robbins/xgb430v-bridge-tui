@@ -134,16 +134,61 @@
     showNotice("workspace-notice", "");
   }
 
+  function createSvgEyeIcon(visible) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "eye-svg");
+    svg.setAttribute("width", "16");
+    svg.setAttribute("height", "16");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.8");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    if (visible) {
+      const p1 = document.createElementNS(NS, "path");
+      p1.setAttribute("d", "M17.9 17.9A10.9 10.9 0 0 1 12 18c-6.4 0-10-6-10-6a18.5 18.5 0 0 1 5.1-5.9");
+      const p2 = document.createElementNS(NS, "path");
+      p2.setAttribute("d", "M9.9 4.2A10.4 10.4 0 0 1 12 4c6.4 0 10 8 10 8a18.5 18.5 0 0 1-2.2 3.2");
+      const p3 = document.createElementNS(NS, "path");
+      p3.setAttribute("d", "M14.1 14.1a3 3 0 1 1-4.2-4.2");
+      const p4 = document.createElementNS(NS, "path");
+      p4.setAttribute("d", "M3 3l18 18");
+      svg.append(p1, p2, p3, p4);
+    } else {
+      const p1 = document.createElementNS(NS, "path");
+      p1.setAttribute("d", "M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z");
+      const c1 = document.createElementNS(NS, "circle");
+      c1.setAttribute("cx", "12");
+      c1.setAttribute("cy", "12");
+      c1.setAttribute("r", "3");
+      svg.append(p1, c1);
+    }
+    return svg;
+  }
+
+  function syncConnectPasswordEye(show) {
+    const eyeOpen = $("connect-eye-open");
+    const eyeClosed = $("connect-eye-closed");
+    const toggle = $("btn-toggle-connect-pwd");
+    if (eyeOpen && eyeClosed) {
+      eyeOpen.classList.toggle("hidden", show);
+      eyeClosed.classList.toggle("hidden", !show);
+    }
+    if (toggle) {
+      toggle.setAttribute("aria-label", t(show ? "btn_hide" : "btn_reveal"));
+    }
+  }
+
   function resetConnectPasswordInput() {
     const input = $("connect-password");
-    const toggle = $("btn-toggle-connect-pwd");
     if (input) {
       input.value = "";
       input.type = "password";
     }
-    if (toggle) {
-      toggle.textContent = t("btn_reveal");
-    }
+    syncConnectPasswordEye(false);
   }
 
   async function copyToClipboard(text, btn) {
@@ -214,11 +259,8 @@
     });
 
     const connectPwdInput = $("connect-password");
-    const connectPwdToggle = $("btn-toggle-connect-pwd");
-    if (connectPwdInput && connectPwdToggle) {
-      connectPwdToggle.textContent = t(
-        connectPwdInput.type === "password" ? "btn_reveal" : "btn_hide"
-      );
+    if (connectPwdInput) {
+      syncConnectPasswordEye(connectPwdInput.type !== "password");
     }
 
     renderDetectStatus();
@@ -237,6 +279,18 @@
     $("view-connect").classList.toggle("hidden", viewName !== "connect");
     $("view-offline").classList.toggle("hidden", viewName !== "offline");
     $("view-app").classList.toggle("hidden", viewName !== "app");
+
+    const langSelect = $("lang-select");
+    const slotId =
+      viewName === "app"
+        ? "sidebar-lang-slot"
+        : viewName === "offline"
+          ? "offline-lang-slot"
+          : "connect-lang-slot";
+    const slot = $(slotId);
+    if (langSelect && slot && langSelect.parentElement !== slot) {
+      slot.appendChild(langSelect);
+    }
   }
 
   function setTab(tabName) {
@@ -548,32 +602,48 @@
     const strip = $("overview-ports-strip");
     strip.textContent = "";
     const ports = Array.isArray(s.ports) ? s.ports : [];
+    if (ports.length > 0 && ports.length !== 5) {
+      strip.style.gridTemplateColumns = `repeat(${ports.length}, minmax(0, 1fr))`;
+    } else {
+      strip.style.gridTemplateColumns = "";
+    }
+
+    function formatSpeed(mbps) {
+      const n = Number(mbps);
+      if (!Number.isFinite(n) || n <= 0) {
+        return "";
+      }
+      if (n >= 1000) {
+        const gbps = n / 1000;
+        return `${Number.isInteger(gbps) ? gbps : gbps.toFixed(1)} Gbps`;
+      }
+      return `${n} Mbps`;
+    }
+
     ports.forEach((port) => {
       const linked = String(port.status || "").toLowerCase() === "up";
-      const notes = [];
+      const speedText = linked ? formatSpeed(port.speed_mbps) : "";
+      const statusText = linked ? speedText || t("port_up") : t("port_empty");
+
+      let tagText = "";
       if (port.is_bridged) {
-        notes.push(t("bridge_active_label"));
+        tagText = t("bridge_active_label");
       } else if (port.is_recommended) {
-        notes.push(t("port_recommended"));
+        tagText = t("port_blue_tag");
       }
 
       strip.appendChild(
         el(
           "div",
           { className: `port-tile${port.is_bridged ? " is-bridged" : ""}` },
-          el(
-            "div",
-            { className: "port-tile-top" },
-            el("span", { className: "port-name" }, port.label || port.alias || port.eth_id),
-            el("span", { className: "port-note mono" }, port.alias || port.eth_id)
-          ),
+          el("div", { className: "port-name" }, port.name || port.alias || port.eth_id),
+          tagText ? el("div", { className: "port-tag" }, tagText) : null,
           el(
             "div",
             { className: "port-status-row" },
             el("span", { className: `s-dot ${linked ? "ok" : "off"}` }),
-            linked ? t("port_up") : t("port_empty")
-          ),
-          notes.length > 0 ? el("div", { className: "port-note" }, notes.join(" · ")) : null
+            statusText
+          )
         )
       );
     });
@@ -877,17 +947,21 @@
       "button",
       {
         type: "button",
-        className: "btn",
+        className: "input-eye-btn",
+        "aria-label": t("btn_reveal"),
         onClick: () => {
           pwdVisible = !pwdVisible;
           const nextType = pwdVisible ? "text" : "password";
           inputPwd.type = nextType;
           inputConfirm.type = nextType;
-          toggleBtn.textContent = t(pwdVisible ? "btn_hide" : "btn_reveal");
+          toggleBtn.textContent = "";
+          toggleBtn.appendChild(createSvgEyeIcon(pwdVisible));
+          toggleBtn.setAttribute("aria-label", t(pwdVisible ? "btn_hide" : "btn_reveal"));
         },
       },
-      t("btn_reveal")
+      createSvgEyeIcon(false)
     );
+    const pwdWrap = el("div", { className: "password-field" }, inputPwd, toggleBtn);
     const copyBtn = el(
       "button",
       {
@@ -1019,7 +1093,7 @@
           "div",
           { className: "modal-field" },
           el("label", { className: "field-label" }, t("modal_pwd_input_label")),
-          el("div", { className: "input-with-btn" }, inputPwd, toggleBtn, copyBtn)
+          el("div", { className: "input-with-btn" }, pwdWrap, copyBtn)
         ),
         el(
           "div",
@@ -1058,9 +1132,11 @@
 
     const portSelect = el("select", { className: "native-select" });
     ports.forEach((p) => {
-      const rec = p.eth_id === defaultPort || p.is_recommended ? ` (${t("port_recommended")})` : "";
-      const alias = p.alias && p.alias !== p.label ? ` · ${p.alias}` : "";
-      const opt = el("option", { value: p.eth_id }, `${p.label || p.eth_id}${alias}${rec}`);
+      const rec =
+        p.eth_id === defaultPort || p.is_recommended
+          ? ` — ${t("port_recommended_bridge")}`
+          : "";
+      const opt = el("option", { value: p.eth_id }, `${p.label || p.name || p.eth_id}${rec}`);
       if (p.eth_id === defaultPort) {
         opt.selected = true;
       }
@@ -1485,10 +1561,9 @@
 
     $("btn-toggle-connect-pwd").addEventListener("click", () => {
       const input = $("connect-password");
-      const btn = $("btn-toggle-connect-pwd");
       const show = input.type === "password";
       input.type = show ? "text" : "password";
-      btn.textContent = t(show ? "btn_hide" : "btn_reveal");
+      syncConnectPasswordEye(show);
     });
 
     $("connect-form").addEventListener("submit", async (event) => {
@@ -1739,6 +1814,7 @@
       return;
     }
     state.initialized = true;
+    setView("connect");
     wireEvents();
 
     const boot = await callApi("bootstrap");

@@ -69,6 +69,25 @@ def parse_eth_port_map(port_map: str) -> tuple[dict[str, str], dict[str, str], s
     return labels, aliases, default_eth
 
 
+def _eth_entry_link_status(entry: dict[str, Any]) -> str:
+    """Resolve effective Ethernet link state ('Up'/'Down').
+
+    DIGI XGB430v Pro firmware reports ``status='Up'`` with ``maxBitRate='-1'``
+    on unplugged switch ports, so a non-positive integer ``maxBitRate`` means Down.
+    """
+    raw_status = str(entry.get("status", ""))
+    if raw_status.lower() != "up":
+        return raw_status or "Down"
+    max_rate = entry.get("maxBitRate")
+    if max_rate not in (None, ""):
+        try:
+            if int(str(max_rate).strip()) <= 0:
+                return "Down"
+        except ValueError:
+            pass
+    return "Up"
+
+
 def eth_port_status(
     status: RouterStatus,
     eth_id: str,
@@ -81,7 +100,32 @@ def eth_port_status(
         return None
     for p in status.eth_ports:
         if p.get("alias") == alias:
-            return str(p.get("status", ""))
+            return _eth_entry_link_status(p)
+    return None
+
+
+def eth_port_speed_mbps(
+    status: RouterStatus,
+    eth_id: str,
+    aliases: dict[str, str] | None = None,
+) -> int | None:
+    """Return negotiated link speed in Mbps for an Up port, or None when unplugged/unknown."""
+    alias_map = aliases or status.eth_port_aliases or ETH_PORT_ALIASES
+    alias = alias_map.get(eth_id)
+    if not alias:
+        return None
+    for p in status.eth_ports:
+        if p.get("alias") == alias:
+            if _eth_entry_link_status(p).lower() != "up":
+                return None
+            max_rate = p.get("maxBitRate")
+            if max_rate not in (None, ""):
+                try:
+                    rate = int(str(max_rate).strip())
+                    return rate if rate > 0 else None
+                except ValueError:
+                    return None
+            return None
     return None
 
 
@@ -98,7 +142,7 @@ def active_mgmt_lan_ports(
         if alias == excluded_alias:
             continue
         for p in status.eth_ports:
-            if p.get("alias") == alias and str(p.get("status", "")).lower() == "up":
+            if p.get("alias") == alias and _eth_entry_link_status(p).lower() == "up":
                 up_ports.append(alias)
                 break
     return up_ports
@@ -180,7 +224,7 @@ def fetch_status(client: XGB430vClient) -> RouterStatus:
 
     sanitised_eths = [
         {
-            "alias": e.get("alias", "") or e.get("X_TP_Alias", ""),
+            "alias": e.get("X_TP_IfNameAlias", "") or e.get("X_TP_Alias", "") or e.get("alias", ""),
             "name": e.get("name", ""),
             "status": e.get("status", ""),
             "maxBitRate": e.get("maxBitRate", ""),

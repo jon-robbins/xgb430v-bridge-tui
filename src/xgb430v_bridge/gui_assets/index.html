@@ -8,27 +8,30 @@
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar">
-      <div class="topbar-brand">
-        <span class="wordmark" data-i18n="app_name">RouterReclaim</span>
-        <span class="tagline" data-i18n="app_tagline">Reclaim privacy and control over your DIGI fibre router</span>
-      </div>
-      <div class="topbar-controls">
-        <select id="lang-select" class="native-select" aria-label="Language">
-          <option value="en">English</option>
-          <option value="ca">Català</option>
-          <option value="es">Español</option>
-        </select>
-      </div>
-    </header>
+    <!-- Single native language picker moved dynamically between active view slots -->
+    <select id="lang-select" class="native-select native-select-sm" aria-label="Language">
+      <option value="en">English</option>
+      <option value="ca">Català</option>
+      <option value="es">Español</option>
+    </select>
 
     <!-- View 1: Connect Screen -->
     <section id="view-connect" class="view-panel">
+      <div class="connect-topbar">
+        <div id="connect-lang-slot"></div>
+      </div>
       <div class="connect-shell">
-        <div class="view-head">
-          <h1 data-i18n="connect_title">Connect to your DIGI router</h1>
+        <div class="connect-head">
+          <div class="app-mark" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l7 3v5c0 4.8-3 8.8-7 10-4-1.2-7-5.2-7-10V6l7-3z"/>
+              <rect x="9.5" y="10.5" width="5" height="4" rx="1"/>
+              <path d="M10.5 10.5V9a1.5 1.5 0 0 1 3 0v1.5"/>
+            </svg>
+          </div>
+          <h1 data-i18n="connect_title">RouterReclaim</h1>
           <p class="lead" data-i18n="connect_subtitle">
-            Inspect status, stop ISP remote access, rotate your admin password, or optionally switch to Bridge Mode.
+            Sign in to your DIGI router to manage security or Bridge Mode.
           </p>
         </div>
 
@@ -39,7 +42,7 @@
                 <label for="connect-host" class="field-label" data-i18n="connect_host_label">Router address</label>
                 <span id="connect-detect-status" class="detect-status">
                   <span class="s-dot off" id="connect-detect-dot"></span>
-                  <span id="connect-detect-text" data-i18n="connect_host_detecting">Searching for router on 192.168.1.1 / 192.168.200.1...</span>
+                  <span id="connect-detect-text" data-i18n="connect_host_detecting">Searching…</span>
                 </span>
               </div>
               <div class="input-with-btn">
@@ -51,7 +54,7 @@
                   spellcheck="false"
                   autocapitalize="off"
                 >
-                <button type="button" id="btn-redetect" class="btn" data-i18n="connect_redetect_button">Re-detect</button>
+                <button type="button" id="btn-redetect" class="btn" data-i18n="connect_redetect_button">Detect</button>
               </div>
             </div>
 
@@ -69,25 +72,41 @@
                 autocapitalize="off"
               >
               <p class="field-help" data-i18n="connect_username_help">
-                Use 'user' with the rear sticker password (unlocks admin automatically), or 'admin' to sign in directly.
+                Use 'user' (rear sticker) or 'admin'.
               </p>
             </div>
 
             <div class="form-row">
-              <label for="connect-password" class="field-label" data-i18n="connect_password_label">Router password</label>
-              <div class="input-with-btn">
+              <label for="connect-password" class="field-label" data-i18n="connect_password_label">Password</label>
+              <div class="password-field">
                 <input
                   id="connect-password"
                   type="password"
                   class="native-input selectable"
                   data-i18n-placeholder="connect_password_placeholder"
-                  placeholder="Enter router password"
+                  placeholder="Enter password"
                   autocomplete="current-password"
                 >
-                <button type="button" id="btn-toggle-connect-pwd" class="btn" data-i18n="btn_reveal">Reveal</button>
+                <button
+                  type="button"
+                  id="btn-toggle-connect-pwd"
+                  class="input-eye-btn"
+                  aria-label="Reveal"
+                >
+                  <svg id="connect-eye-open" class="eye-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                  <svg id="connect-eye-closed" class="eye-svg hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.9 17.9A10.9 10.9 0 0 1 12 18c-6.4 0-10-6-10-6a18.5 18.5 0 0 1 5.1-5.9"/>
+                    <path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.4 0 10 8 10 8a18.5 18.5 0 0 1-2.2 3.2"/>
+                    <path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/>
+                    <path d="M3 3l18 18"/>
+                  </svg>
+                </button>
               </div>
               <p class="field-help" data-i18n="connect_password_help">
-                Use the password printed on the router's rear sticker, or your custom admin password.
+                Rear sticker password for 'user', or your admin password.
               </p>
             </div>
           </div>
@@ -95,15 +114,15 @@
           <div id="connect-status" class="inline-notice hidden" role="status" aria-live="polite"></div>
 
           <div class="connect-actions">
-            <button type="submit" id="btn-connect" class="btn btn-primary" data-i18n="connect_button">Connect</button>
+            <button type="submit" id="btn-connect" class="btn btn-primary btn-full" data-i18n="connect_button">Connect</button>
             <button type="button" id="btn-connect-offline" class="btn btn-quiet" data-i18n="connect_offline_button">
-              Inspect a backup file offline
+              Open Offline Backup…
             </button>
           </div>
         </form>
 
         <p class="recovery-footer" data-i18n="recovery_footer">
-          Recovery: keep an encrypted backup or hold the rear Reset pinhole for 10 s to restore factory defaults.
+          Recovery: keep an encrypted backup or hold the rear Reset pinhole for 10 s.
         </p>
       </div>
     </section>
@@ -114,14 +133,15 @@
         <div class="pane-header">
           <div class="pane-header-text">
             <div class="offline-back-wrap">
-              <button type="button" id="btn-offline-back" class="btn" data-i18n="offline_back_btn">Back to Connect</button>
+              <button type="button" id="btn-offline-back" class="btn" data-i18n="offline_back_btn">Back</button>
             </div>
-            <h1 data-i18n="offline_title">Offline Backup Inspector</h1>
+            <h1 data-i18n="offline_title">Offline Backup</h1>
             <p id="offline-filename" class="lead mono selectable"></p>
           </div>
           <div class="pane-header-actions">
-            <button type="button" id="btn-offline-open-another" class="btn" data-i18n="btn_open_backup">Open Backup File</button>
-            <button type="button" id="btn-offline-export-xml" class="btn btn-primary" data-i18n="btn_export_xml">Export Decrypted XML</button>
+            <div id="offline-lang-slot"></div>
+            <button type="button" id="btn-offline-open-another" class="btn" data-i18n="btn_open_backup">Open File…</button>
+            <button type="button" id="btn-offline-export-xml" class="btn btn-primary" data-i18n="btn_export_xml">Export XML…</button>
           </div>
         </div>
 
@@ -130,7 +150,7 @@
         <div id="offline-content" class="offline-groups"></div>
 
         <p class="recovery-footer" data-i18n="recovery_footer">
-          Recovery: keep an encrypted backup or hold the rear Reset pinhole for 10 s to restore factory defaults.
+          Recovery: keep an encrypted backup or hold the rear Reset pinhole for 10 s.
         </p>
       </div>
     </section>
@@ -149,17 +169,40 @@
 
         <nav class="sidebar-nav" aria-label="Workspace sections">
           <button type="button" class="nav-item active" data-tab="overview">
-            <span data-i18n="nav_overview">Overview</span>
+            <span class="nav-label-wrap">
+              <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="14" rx="2"/>
+                <path d="M8 20h8M12 18v2"/>
+              </svg>
+              <span data-i18n="nav_overview">Overview</span>
+            </span>
           </button>
           <button type="button" class="nav-item" data-tab="reclaim">
-            <span data-i18n="nav_reclaim">Reclaim &amp; Security</span>
+            <span class="nav-label-wrap">
+              <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l7 3v5c0 4.8-3 8.8-7 10-4-1.2-7-5.2-7-10V6l7-3z"/>
+              </svg>
+              <span data-i18n="nav_reclaim">Reclaim &amp; Security</span>
+            </span>
           </button>
           <button type="button" class="nav-item" data-tab="bridge">
-            <span data-i18n="nav_bridge">Bridge Mode</span>
+            <span class="nav-label-wrap">
+              <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 17v-5a8 8 0 0 1 16 0v5"/>
+                <path d="M2 17h20"/>
+              </svg>
+              <span data-i18n="nav_bridge">Bridge Mode</span>
+            </span>
             <span class="nav-hint" data-i18n="nav_bridge_optional">Optional</span>
           </button>
           <button type="button" class="nav-item" data-tab="backups">
-            <span data-i18n="nav_backups">Backups &amp; Details</span>
+            <span class="nav-label-wrap">
+              <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6"/>
+              </svg>
+              <span data-i18n="nav_backups">Backups &amp; Details</span>
+            </span>
           </button>
         </nav>
 
@@ -172,6 +215,7 @@
             <span data-i18n="firmware_label">Firmware</span>
             <span id="sb-firmware" class="mono selectable">—</span>
           </div>
+          <div id="sidebar-lang-slot"></div>
           <button type="button" id="btn-disconnect" class="btn btn-full" data-i18n="btn_disconnect">Disconnect</button>
         </div>
       </aside>
@@ -183,9 +227,9 @@
         <section id="pane-overview" class="pane">
           <div class="pane-header">
             <div class="pane-header-text">
-              <h1 data-i18n="overview_title">Router Overview</h1>
+              <h1 data-i18n="overview_title">Overview</h1>
               <p class="lead" data-i18n="overview_lead">
-                Live view of how your DIGI XGB430v is currently configured and which ports are linked.
+                Router status and live Ethernet port links.
               </p>
             </div>
             <div class="pane-header-actions">
@@ -195,14 +239,14 @@
 
           <div id="overview-untested-banner" class="inline-notice warn hidden" role="status"></div>
 
-          <h2 class="group-heading" data-i18n="overview_group_summary">Current status</h2>
+          <h2 class="group-heading" data-i18n="overview_group_summary">Summary</h2>
           <div class="inset-group summary-grid" id="overview-summary-grid"></div>
 
-          <h2 class="group-heading" data-i18n="overview_group_ports">Ethernet ports</h2>
-          <div class="ports-strip" id="overview-ports-strip"></div>
+          <h2 class="group-heading" data-i18n="overview_group_ports">Back-panel Ethernet ports</h2>
+          <div class="inset-group ports-strip" id="overview-ports-strip"></div>
 
           <p class="recovery-footer" data-i18n="recovery_footer">
-            Recovery: keep an encrypted backup or hold the rear Reset pinhole for 10 s to restore factory defaults.
+            Recovery: keep an encrypted backup or hold the rear Reset pinhole for 10 s.
           </p>
         </section>
 
@@ -212,7 +256,7 @@
             <div class="pane-header-text">
               <h1 data-i18n="reclaim_title">Reclaim &amp; Security</h1>
               <p class="lead" data-i18n="reclaim_lead">
-                Lock down ISP remote management and local debug interfaces, or rotate your admin password without enabling Bridge Mode.
+                Shut off ISP access and secure local login. Internet and landline stay up.
               </p>
             </div>
             <div class="pane-header-actions">
@@ -226,11 +270,11 @@
           <div class="inset-group">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_cwmp_title">Stop DIGI remote management</div>
+                <div class="setting-title" data-i18n="sec_cwmp_title">ISP remote control</div>
                 <div class="setting-overview" data-i18n="sec_cwmp_overview">
-                  Prevents DIGI's auto-configuration servers from reading settings, pushing changes, or reverting Bridge Mode.
+                  Stops DIGI servers from reading or overwriting router settings.
                 </div>
-                <div class="setting-tech" data-i18n="sec_cwmp_tech">TR-069 / CWMP · DEV2_MANAGEMENT_SERVER.enableCWMP</div>
+                <div class="setting-tech" data-i18n="sec_cwmp_tech">TR-069 / CWMP · DEV2_MANAGEMENT_SERVER</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -245,7 +289,7 @@
                   aria-checked="false"
                   aria-labelledby="cwmp-switch-label"
                 >
-                  <span id="cwmp-switch-label" class="sr-only" data-i18n="sec_cwmp_title">Stop DIGI remote management</span>
+                  <span id="cwmp-switch-label" class="sr-only" data-i18n="sec_cwmp_title">ISP remote control</span>
                   <span class="switch-thumb"></span>
                 </button>
               </div>
@@ -253,11 +297,11 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_remote_title">Close remote web &amp; debug shells</div>
+                <div class="setting-title" data-i18n="sec_remote_title">Remote &amp; debug access</div>
                 <div class="setting-overview" data-i18n="sec_remote_overview">
-                  Permanently disables remote HTTP/HTTPS administration, Telnet, and SSH from this tool. Re-enabling is intentionally not offered here.
+                  Permanently locks external web admin, Telnet, and SSH.
                 </div>
-                <div class="setting-tech" data-i18n="sec_remote_tech">Lock-only · DEV2_HTTP_CFG, DEV2_TELNET_CFG, DEV2_SSH_CFG</div>
+                <div class="setting-tech" data-i18n="sec_remote_tech">Lock-only · HTTP/S, Telnet, SSH</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -269,31 +313,31 @@
             </div>
           </div>
 
-          <h2 class="group-heading" data-i18n="reclaim_group_accounts">Router account &amp; wireless</h2>
+          <h2 class="group-heading" data-i18n="reclaim_group_accounts">Account &amp; Wi-Fi</h2>
           <div class="inset-group">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_admin_pwd_title">Change admin password</div>
+                <div class="setting-title" data-i18n="sec_admin_pwd_title">Admin password</div>
                 <div class="setting-overview" data-i18n="sec_admin_pwd_overview">
-                  Replace the hidden factory administrator password on the verified admin account with one only you know. Scoped to admin in v1.
+                  Replace the hidden factory administrator password.
                 </div>
-                <div class="setting-tech" data-i18n="sec_admin_pwd_tech">Account: admin · /cgi/auth (6–32 chars, ≥2 character types)</div>
+                <div class="setting-tech" data-i18n="sec_admin_pwd_tech">Account: admin · /cgi/auth</div>
               </div>
               <div class="setting-control">
                 <span id="admin-pwd-indicator" class="state-indicator hidden">
                   <span id="admin-pwd-dot" class="s-dot warn"></span>
                 </span>
-                <button type="button" id="btn-open-pwd-modal" class="btn" data-i18n="btn_change_password">Change Password</button>
+                <button type="button" id="btn-open-pwd-modal" class="btn" data-i18n="btn_change_password">Change…</button>
               </div>
             </div>
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_wifi_title">DIGI router Wi-Fi</div>
+                <div class="setting-title" data-i18n="sec_wifi_title">Router Wi-Fi</div>
                 <div class="setting-overview" data-i18n="sec_wifi_overview">
-                  Turn the built-in 2.4 GHz and 5 GHz radios off when using your own router, or leave them on in Routed Mode.
+                  Keep on for normal use, or turn off if using another router.
                 </div>
-                <div class="setting-tech" data-i18n="sec_wifi_tech">Wireless radios · DEV2_ADT_WIFI_COMMON.primaryEnable</div>
+                <div class="setting-tech" data-i18n="sec_wifi_tech">2.4 &amp; 5 GHz radios</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -308,7 +352,7 @@
                   aria-checked="false"
                   aria-labelledby="wifi-switch-label"
                 >
-                  <span id="wifi-switch-label" class="sr-only" data-i18n="sec_wifi_title">DIGI router Wi-Fi</span>
+                  <span id="wifi-switch-label" class="sr-only" data-i18n="sec_wifi_title">Router Wi-Fi</span>
                   <span class="switch-thumb"></span>
                 </button>
               </div>
@@ -322,57 +366,57 @@
             <div class="pane-header-text">
               <h1 data-i18n="bridge_title">Bridge Mode</h1>
               <p class="lead" data-i18n="bridge_lead">
-                Optional: pass your fibre connection straight through to your own router's WAN port while leaving DIGI landline VoIP untouched.
+                Optional. Pass fibre straight to your own router while keeping landline VoIP.
               </p>
             </div>
           </div>
 
-          <h2 class="group-heading" data-i18n="bridge_group_main">Bridge configuration &amp; management</h2>
+          <h2 class="group-heading" data-i18n="bridge_group_main">Bridge configuration</h2>
           <div class="inset-group">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="bridge_enable_title">Set up GPON Bridge Mode</div>
+                <div class="setting-title" data-i18n="bridge_enable_title">Fibre Bridge Mode</div>
                 <div class="setting-overview" data-i18n="bridge_enable_overview">
-                  Disables TR-069, exports your PPPoE credentials, creates a transparent PON bridge on your chosen LAN port, and pauses DIGI PPPoE.
+                  Passes fibre through one port and pauses built-in routing.
                 </div>
-                <div class="setting-tech" data-i18n="bridge_enable_tech">DEV2_ADT_WAN · PON Bridge + disable PON PPPoE (VoIP VLAN kept)</div>
-              </div>
-              <div class="setting-control">
-                <span id="bridge-active-indicator" class="state-indicator hidden">
+                <div id="bridge-active-indicator" class="setting-inline-status hidden">
                   <span class="s-dot ok"></span>
                   <span id="bridge-active-text"></span>
-                </span>
+                </div>
+                <div class="setting-tech" data-i18n="bridge_enable_tech">GPON Bridge · DEV2_ADT_WAN</div>
+              </div>
+              <div class="setting-control">
                 <button type="button" id="btn-open-bridge-modal" class="btn btn-primary" data-i18n="btn_setup_bridge">
-                  Set Up Bridge Mode
+                  Set Up…
                 </button>
               </div>
             </div>
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="bridge_mgmt_ip_title">Move management IP</div>
+                <div class="setting-title" data-i18n="bridge_mgmt_ip_title">Management IP</div>
                 <div class="setting-overview" data-i18n="bridge_mgmt_ip_overview">
-                  Change the DIGI router's LAN IP (for example to 192.168.200.1) so it does not clash with your own router on 192.168.1.1.
+                  Avoid IP conflicts with your own router (e.g. 192.168.200.1).
                 </div>
-                <div class="setting-tech" data-i18n="bridge_mgmt_ip_tech">DEV2_ADT_LAN · LAN IPv4 address &amp; subnet mask</div>
+                <div class="setting-tech" data-i18n="bridge_mgmt_ip_tech">LAN IPv4 · DEV2_ADT_LAN</div>
               </div>
               <div class="setting-control">
                 <span id="bridge-current-ip" class="mono muted-val selectable"></span>
-                <button type="button" id="btn-open-ip-modal" class="btn" data-i18n="btn_change_ip">Change IP</button>
+                <button type="button" id="btn-open-ip-modal" class="btn" data-i18n="btn_change_ip">Change IP…</button>
               </div>
             </div>
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="bridge_revert_title">Revert to Routed Mode</div>
+                <div class="setting-title" data-i18n="bridge_revert_title">Return to Routed Mode</div>
                 <div class="setting-overview" data-i18n="bridge_revert_overview">
-                  Delete the GPON Bridge WAN interface and re-enable the stock DIGI PPPoE connection so this router handles Internet again.
+                  Remove the bridge and restore stock DIGI routing.
                 </div>
-                <div class="setting-tech" data-i18n="bridge_revert_tech">DEV2_ADT_WAN · Delete PON Bridge &amp; enable PON PPPoE</div>
+                <div class="setting-tech" data-i18n="bridge_revert_tech">Restore PON PPPoE · DEV2_ADT_WAN</div>
               </div>
               <div class="setting-control">
                 <button type="button" id="btn-open-revert-modal" class="btn" data-i18n="btn_revert_bridge">
-                  Revert to Routed Mode
+                  Revert…
                 </button>
               </div>
             </div>
@@ -385,12 +429,12 @@
             <div class="pane-header-text">
               <h1 data-i18n="backups_title">Backups &amp; Details</h1>
               <p class="lead" data-i18n="backups_lead">
-                Save encrypted backups, inspect extracted PPPoE, GPON, VoIP, and account details, or open a saved backup file offline.
+                Encrypted backups, connection credentials, and offline inspection.
               </p>
             </div>
             <div class="pane-header-actions">
               <button type="button" id="btn-save-backup" class="btn btn-primary" data-i18n="btn_save_backup">
-                Save Encrypted Backup
+                Save Backup…
               </button>
             </div>
           </div>
@@ -400,11 +444,11 @@
             <div class="setting-row-block">
               <div class="setting-row-main">
                 <div class="setting-copy">
-                  <div class="setting-title" data-i18n="bak_pppoe_title">DIGI PPPoE Internet credentials</div>
+                  <div class="setting-title" data-i18n="bak_pppoe_title">Internet login (PPPoE)</div>
                   <div class="setting-overview" data-i18n="bak_pppoe_overview">
-                    Username and password used by your own router to dial DIGI Internet in Bridge Mode (without a VLAN tag); the fibre VLAN is shown for reference if replacing the ONT.
+                    Credentials for your own router in Bridge Mode (no VLAN tag needed).
                   </div>
-                  <div class="setting-tech" data-i18n="bak_pppoe_tech">PPPoE WAN · Untag on your own router when bridged</div>
+                  <div class="setting-tech" data-i18n="bak_pppoe_tech">PPPoE · Untagged in bridge</div>
                 </div>
                 <div class="setting-control">
                   <button type="button" id="btn-toggle-pppoe" class="btn" data-i18n="btn_reveal">Reveal</button>
@@ -416,11 +460,11 @@
             <div class="setting-row-block">
               <div class="setting-row-main">
                 <div class="setting-copy">
-                  <div class="setting-title" data-i18n="bak_gpon_sip_title">GPON optical &amp; landline VoIP details</div>
+                  <div class="setting-title" data-i18n="bak_gpon_sip_title">Fibre serial &amp; landline VoIP</div>
                   <div class="setting-overview" data-i18n="bak_gpon_sip_overview">
-                    ONT serial number, GPON password, and separate voice VLAN details stored in the router configuration.
+                    GPON serial number and voice settings from router config.
                   </div>
-                  <div class="setting-tech" data-i18n="bak_gpon_sip_tech">GPON ONT / SIP · Extracted from router configuration XML</div>
+                  <div class="setting-tech" data-i18n="bak_gpon_sip_tech">GPON SN · SIP VoIP</div>
                 </div>
                 <div class="setting-control">
                   <button type="button" id="btn-toggle-gpon" class="btn" data-i18n="btn_reveal">Reveal</button>
@@ -432,11 +476,11 @@
             <div class="setting-row-block">
               <div class="setting-row-main">
                 <div class="setting-copy">
-                  <div class="setting-title" data-i18n="bak_accounts_title">Router local accounts</div>
+                  <div class="setting-title" data-i18n="bak_accounts_title">Router accounts</div>
                   <div class="setting-overview" data-i18n="bak_accounts_overview">
-                    Local management accounts found inside the router backup. Password changes in this tool apply to the admin account.
+                    Local admin and user passwords stored in the backup.
                   </div>
-                  <div class="setting-tech" data-i18n="bak_accounts_tech">Local web/CLI accounts · Decrypted from _backupcfg.bin</div>
+                  <div class="setting-tech" data-i18n="bak_accounts_tech">Local accounts · _backupcfg.bin</div>
                 </div>
                 <div class="setting-control">
                   <button type="button" id="btn-toggle-accounts" class="btn" data-i18n="btn_reveal">Reveal</button>
@@ -447,15 +491,15 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="bak_offline_title">Offline backup inspector</div>
+                <div class="setting-title" data-i18n="bak_offline_title">Offline backup file</div>
                 <div class="setting-overview" data-i18n="bak_offline_overview">
-                  Decrypt any saved _backupcfg.bin file locally without connecting to a router, or export the decrypted XML.
+                  Decrypt a saved .bin backup locally or export XML.
                 </div>
-                <div class="setting-tech" data-i18n="bak_offline_tech">DES-ECB + TP-Link LZSS · Local decryption in memory</div>
+                <div class="setting-tech" data-i18n="bak_offline_tech">DES-ECB + TP-Link LZSS</div>
               </div>
-              <div class="setting-control setting-control-wrap">
-                <button type="button" id="btn-backups-open-file" class="btn" data-i18n="btn_open_backup">Open Backup File</button>
-                <button type="button" id="btn-backups-export-xml" class="btn" data-i18n="btn_export_xml">Export Decrypted XML</button>
+              <div class="setting-control">
+                <button type="button" id="btn-backups-open-file" class="btn" data-i18n="btn_open_backup">Open File…</button>
+                <button type="button" id="btn-backups-export-xml" class="btn" data-i18n="btn_export_xml">Export XML…</button>
               </div>
             </div>
           </div>
