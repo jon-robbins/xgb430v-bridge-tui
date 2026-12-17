@@ -5,6 +5,7 @@
 
   const state = {
     initialized: false,
+    uploadEnabled: false,
     lastReport: null,
     lastMarkdown: "",
   };
@@ -180,7 +181,13 @@
     if (info.has_redacted_xml) {
       parts.push("redacted backup schema");
     }
-    $("bundle-summary-text").textContent = `Diagnostic ZIP includes ${parts.join(", ")}.`;
+    $("bundle-summary-text").textContent =
+      `Diagnostic ZIP includes ${parts.join(", ")}. No IP addresses, MACs, passwords, or raw backups are included.`;
+
+    const uploadBtn = $("btn-upload-report");
+    if (uploadBtn) {
+      uploadBtn.classList.toggle("hidden", !state.uploadEnabled);
+    }
 
     const rawBox = $("raw-backup-opt-wrap");
     const rawChk = $("chk-include-raw-bin");
@@ -257,6 +264,32 @@
     }
   }
 
+  async function handleUploadReport() {
+    if (!state.uploadEnabled || !state.lastReport) {
+      return;
+    }
+    const btn = $("btn-upload-report");
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.textContent = "Sending…";
+
+    const res = await callApi("upload_report");
+    btn.disabled = false;
+    btn.textContent = orig;
+
+    if (!res || !res.ok || !res.report_id) {
+      showNotice(
+        (res && res.error) || "Could not send report; use Save Report ZIP instead.",
+        "bad"
+      );
+      return;
+    }
+    showNotice(
+      `Report sent (ID: ${res.report_id}). Redacted bundle only — no IPs, passwords, or raw backup were sent.`,
+      "ok"
+    );
+  }
+
   async function handleCopyMarkdown() {
     if (!state.lastMarkdown) {
       return;
@@ -317,6 +350,9 @@
     $("btn-save-zip").addEventListener("click", () => {
       void handleSaveZip();
     });
+    $("btn-upload-report").addEventListener("click", () => {
+      void handleUploadReport();
+    });
     $("btn-check-again").addEventListener("click", () => {
       showNotice("");
       $("probe-host").focus();
@@ -333,6 +369,7 @@
 
     const boot = await callApi("bootstrap");
     if (boot && boot.ok) {
+      state.uploadEnabled = Boolean(boot.upload_enabled);
       if (boot.discovered_host) {
         $("probe-host").value = boot.discovered_host;
         setDetectStatus("detected", boot.discovered_host);

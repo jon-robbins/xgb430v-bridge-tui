@@ -22,6 +22,18 @@ DIST_DIR="$ROOT_DIR/dist"
 APP_PATH="$DIST_DIR/$APP_NAME"
 DMG_NAME="RouterReclaim-Probe-macos-${ARCH}.dmg"
 DMG_PATH="$DIST_DIR/$DMG_NAME"
+UPLOAD_CFG="$ROOT_DIR/src/xgb430v_bridge/probe_assets/upload_config.json"
+
+cleanup_upload_cfg() {
+  rm -f "$UPLOAD_CFG"
+}
+trap cleanup_upload_cfg EXIT
+
+if [[ -n "${ROUTERRECLAIM_PROBE_UPLOAD_URL:-}" ]]; then
+  python3 -c 'import json, os, sys; open(sys.argv[1], "w", encoding="utf-8").write(json.dumps({"upload_url": os.environ["ROUTERRECLAIM_PROBE_UPLOAD_URL"]}))' "$UPLOAD_CFG"
+else
+  rm -f "$UPLOAD_CFG"
+fi
 
 if [[ -z "${SIGN_IDENTITY:-}" ]]; then
   SIGN_IDENTITY="$(security find-identity -v -p codesigning | sed -n 's/.*"Developer ID Application: \([^"]*\)".*/Developer ID Application: \1/p' | head -n 1 || true)"

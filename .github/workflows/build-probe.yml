@@ -56,7 +56,12 @@ jobs:
       - run: uv pip install pyinstaller
       - name: Build RouterReclaim Probe .exe
         shell: bash
+        env:
+          ROUTERRECLAIM_PROBE_UPLOAD_URL: ${{ secrets.ROUTERRECLAIM_PROBE_UPLOAD_URL }}
         run: |
+          if [[ -n "${ROUTERRECLAIM_PROBE_UPLOAD_URL:-}" ]]; then
+            uv run python -c 'import json, os; open("src/xgb430v_bridge/probe_assets/upload_config.json", "w", encoding="utf-8").write(json.dumps({"upload_url": os.environ["ROUTERRECLAIM_PROBE_UPLOAD_URL"]}))'
+          fi
           uv run pyinstaller \
             --noconfirm \
             --clean \
@@ -67,6 +72,7 @@ jobs:
             --add-data "src/xgb430v_bridge/probe_assets;xgb430v_bridge/probe_assets" \
             --collect-all webview \
             src/xgb430v_bridge/probe_gui.py
+          rm -f src/xgb430v_bridge/probe_assets/upload_config.json
           mkdir -p release-assets
           cp "dist/RouterReclaim-Probe-windows-x86_64.exe" "release-assets/RouterReclaim-Probe-windows-x86_64.exe"
       - uses: actions/upload-artifact@v4
@@ -125,6 +131,8 @@ jobs:
             --password "$APPLE_APP_PASSWORD"
           echo "NOTARY_PROFILE=ci-notary" >> "$GITHUB_ENV"
       - name: Build RouterReclaim Probe macOS .app and .dmg
+        env:
+          ROUTERRECLAIM_PROBE_UPLOAD_URL: ${{ secrets.ROUTERRECLAIM_PROBE_UPLOAD_URL }}
         run: ./scripts/build-probe-macos-dmg.sh
       - uses: actions/upload-artifact@v4
         with:

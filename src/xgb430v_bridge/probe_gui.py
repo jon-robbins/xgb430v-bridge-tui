@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import re
@@ -14,6 +15,7 @@ from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -33,6 +35,7 @@ from xgb430v_bridge.probe import (
     ProbeBundle,
     _redact_text,
     run_compatibility_probe_bundle,
+    upload_probe_bundle,
     write_probe_report,
     write_probe_zip,
 )
@@ -77,6 +80,43 @@ def build_probe_html_document(
     return html.replace("/*__INLINE_CSS__*/", css, 1).replace("/*__INLINE_JS__*/", js, 1)
 
 
+def _resolve_upload_url(
+    explicit: str | None = None,
+    assets_dir: Path | None = None,
+) -> str:
+    """Resolve optional HTTPS upload endpoint from explicit arg, env var, or build config."""
+    candidates: list[str] = []
+    if explicit is not None:
+        candidates.append(explicit)
+    env_url = os.environ.get("ROUTERRECLAIM_PROBE_UPLOAD_URL", "")
+    if env_url:
+        candidates.append(env_url)
+
+    root = assets_dir
+    if root is None:
+        with suppress(FileNotFoundError):
+            root = resolve_probe_assets_dir()
+    if root is not None:
+        cfg_path = root / "upload_config.json"
+        if cfg_path.is_file():
+            with suppress(OSError, json.JSONDecodeError):
+                cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+                if isinstance(cfg, dict) and isinstance(cfg.get("upload_url"), str):
+                    candidates.append(cfg["upload_url"])
+
+    for raw in candidates:
+        url = raw.strip()
+        if not url:
+            continue
+        parsed = urlsplit(url)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme == "https" and host:
+            return url
+        if parsed.scheme == "http" and host in {"127.0.0.1", "localhost"}:
+            return url
+    return ""
+
+
 class ProbeGuiController:
     """Thread-safe JS bridge for the standalone RouterReclaim Probe app."""
 
@@ -87,12 +127,14 @@ class ProbeGuiController:
         discover_fn: Callable[[], str | None] | None = None,
         dialog_provider: DialogProvider | None = None,
         mock_mode: bool = False,
+        upload_url: str | None = None,
     ) -> None:
         self._lock = threading.Lock()
         self._client_factory = client_factory
         self._discover_fn = discover_fn or discover_router_ip
         self._dialogs = dialog_provider
         self._mock_mode = mock_mode
+        self._upload_url = _resolve_upload_url(upload_url)
         self._last_bundle: ProbeBundle | None = None
 
     def bootstrap(self) -> dict[str, Any]:
@@ -105,6 +147,7 @@ class ProbeGuiController:
             "ok": True,
             "discovered_host": discovered,
             "mock_mode": self._mock_mode,
+            "upload_enabled": bool(self._upload_url),
         }
 
     def discover(self) -> dict[str, Any]:
@@ -230,6 +273,26 @@ class ProbeGuiController:
             return {"ok": False, "error": str(exc)}
         logger.debug("Saved compatibility bundle to %s (fmt=%s)", path, kind)
         return {"ok": True, "path": str(path)}
+
+    def upload_report(self) -> dict[str, Any]:
+        """Optionally upload the strictly redacted bundle (never raw backup) to the configured inbox."""
+        with self._lock:
+            bundle = self._last_bundle
+            target_url = self._upload_url
+        if bundle is None:
+            return {"ok": False, "error": "Run a compatibility check before sending a report."}
+        if not target_url:
+            return {
+                "ok": False,
+                "error": "Direct upload is not configured in this build; use Save Report ZIP instead.",
+            }
+        try:
+            res = upload_probe_bundle(bundle, target_url)
+        except (RuntimeError, httpx.HTTPError, OSError, ValueError) as exc:
+            msg = _redact_text(str(exc)).strip()
+            return {"ok": False, "error": msg or "Upload failed; use Save Report ZIP instead."}
+        logger.debug("Uploaded redacted probe report: report_id=%s", res.get("report_id"))
+        return {"ok": True, "report_id": res["report_id"]}
 
 
 def build_parser() -> argparse.ArgumentParser:

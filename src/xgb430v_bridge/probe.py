@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 import ipaddress
 import json
 import logging
@@ -67,6 +69,9 @@ _DEV_INFO_ALLOWLIST = (
     "softwareVersion",
     "productClass",
     "X_TP_ProductID",
+    "X_TP_DevModelVersion",
+    "X_TP_BuildDate",
+    "X_TP_BuildTime",
     "description",
 )
 
@@ -105,9 +110,64 @@ _KNOWN_WEB_ASSET_PATHS: tuple[str, ...] = (
     "/main/pon.htm",
 )
 
-_RE_SENSITIVE_XML_LEAF = re.compile(
-    r"(<[A-Za-z0-9_:-]*?(?:pass|pwd|key|secret|token|user|auth|serial|gpon|sn|mac|bssid|ssid|phone|number|url|cert|ipaddress|externalip)[A-Za-z0-9_:-]*\b[^>]*?\bval=)(?:\"[\s\S]*?\"|[^\s<>]*)",
+_RE_IPV6_CANDIDATE = re.compile(
+    r"(?<![A-Za-z0-9:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%[A-Za-z0-9_.-]+)?(?![A-Za-z0-9:])"
+)
+_RE_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_RE_USER_TOKEN = re.compile(
+    r"\b(?:user|username)\s*=\s*(?:'[^']*'|\"[^\"]*\"|[^\s,;\)]+)",
     re.IGNORECASE,
+)
+_RE_XML_VAL_ATTR = re.compile(r'(\bval=)(?:"([^"]*)"|\'([^\']*)\'|([^\s<>]*))', re.IGNORECASE)
+_RE_XML_INT = re.compile(r"^-?\d{1,5}$")
+_RE_XML_PORT_TOKEN = re.compile(
+    r"^(?:ETH__\d+|LAN\d+|WAN(?:/LAN\d+)?|LAN\d+(?:_LAN\d+|_WAN(?:/LAN\d+)?)*)$"
+)
+_SAFE_XML_ENUM_VALUES = frozenset(
+    {
+        "pppoe",
+        "bridge",
+        "ipoe",
+        "dhcp",
+        "static",
+        "pon",
+        "gpon",
+        "xgspon",
+        "epon",
+        "ethernet",
+        "dsl",
+        "up",
+        "down",
+        "auto",
+        "full",
+        "half",
+        "internet",
+        "voip",
+        "tr069",
+        "iptv",
+        "others",
+        "default",
+        "2.4ghz",
+        "5ghz",
+        "6ghz",
+        "true",
+        "false",
+        "yes",
+        "no",
+        "on",
+        "off",
+        "enabled",
+        "disabled",
+        "normal",
+        "none",
+        "manual",
+        "open",
+        "shared",
+        "wpa2",
+        "wpa3",
+        "aes",
+        "tkip",
+    }
 )
 
 FEATURE_LABELS: dict[str, str] = {
@@ -123,40 +183,56 @@ FEATURE_LABELS: dict[str, str] = {
 }
 
 
+def _redact_ipv6_match(match: re.Match[str]) -> str:
+    raw = match.group(0)
+    addr = raw.split("%", 1)[0]
+    try:
+        ipaddress.IPv6Address(addr)
+    except ValueError:
+        return raw
+    return "[IPV6]"
+
+
 def _redact_text(text: str) -> str:
-    """Scrub accidental IPs or MAC addresses from short diagnostic strings."""
+    """Scrub IPs, IPv6, MACs, emails, and username tokens from diagnostic strings."""
     cleaned = _RE_MAC.sub("[MAC]", text)
     cleaned = _RE_IPV4.sub("[IP]", cleaned)
+    cleaned = _RE_IPV6_CANDIDATE.sub(_redact_ipv6_match, cleaned)
+    cleaned = _RE_EMAIL.sub("[EMAIL]", cleaned)
+    cleaned = _RE_USER_TOKEN.sub("user=[REDACTED]", cleaned)
     return cleaned
 
 
-def _redact_non_rfc1918_ip(match: re.Match[str]) -> str:
-    raw = match.group(0)
-    try:
-        ip = ipaddress.IPv4Address(raw)
-    except ValueError:
-        return "[IP]"
-    if (
-        ip in ipaddress.IPv4Network("10.0.0.0/8")
-        or ip in ipaddress.IPv4Network("172.16.0.0/12")
-        or ip in ipaddress.IPv4Network("192.168.0.0/16")
-        or raw.startswith("255.")
-    ):
-        return raw
-    return "[IP]"
+def _is_safe_xml_val(val: str) -> bool:
+    stripped = val.strip()
+    if not stripped:
+        return True
+    if _RE_XML_INT.fullmatch(stripped):
+        return True
+    if _RE_XML_PORT_TOKEN.fullmatch(stripped):
+        return True
+    return stripped.lower() in _SAFE_XML_ENUM_VALUES
+
+
+def _redact_xml_val_match(match: re.Match[str]) -> str:
+    prefix = match.group(1)
+    val = match.group(2) if match.group(2) is not None else (
+        match.group(3) if match.group(3) is not None else (match.group(4) or "")
+    )
+    if _is_safe_xml_val(val):
+        return f'{prefix}"{val.strip()}"'
+    return f'{prefix}"[REDACTED]"'
 
 
 def redact_backup_xml(xml_text: str) -> str:
-    """Scrub credentials, serials, MACs, and non-RFC1918 IPs from decrypted config XML."""
-    redacted = _RE_SENSITIVE_XML_LEAF.sub(r'\1"[REDACTED]"', xml_text)
-    redacted = _RE_MAC.sub("[MAC]", redacted)
-    redacted = _RE_IPV4.sub(_redact_non_rfc1918_ip, redacted)
+    """Allowlist-sanitize backup XML, replacing non-structural values with [REDACTED]."""
+    redacted = _RE_XML_VAL_ATTR.sub(_redact_xml_val_match, xml_text)
+    redacted = _redact_text(redacted)
     return redacted
 
 
 def _compute_backup_meta(raw: bytes, filename: str, *, decrypt_ok: bool) -> dict[str, Any]:
     """Compute structural metadata for a router config backup without exposing contents."""
-    import hashlib
 
     size = len(raw)
     entropy = 0.0
@@ -423,11 +499,36 @@ def probe_unauthenticated(
     }
 
 
-def _safe_dm_get(client: Any, oid: str) -> tuple[dict[str, Any] | None, str]:
+def _safe_dm_get(
+    client: Any, oid: str, data: dict[str, Any] | None = None
+) -> tuple[dict[str, Any] | None, str]:
     try:
-        res = client.dm_get(oid)
+        res = client.dm_get(oid, data) if data is not None else client.dm_get(oid)
         return (res if isinstance(res, dict) else {}), ""
-    except (RouterError, RuntimeError, httpx.HTTPError, OSError, KeyError, ValueError, TypeError) as exc:
+    except TypeError as exc:
+        if data is not None:
+            try:
+                res = client.dm_get(oid)
+                return (res if isinstance(res, dict) else {}), ""
+            except (
+                RouterError,
+                RuntimeError,
+                httpx.HTTPError,
+                OSError,
+                KeyError,
+                ValueError,
+                TypeError,
+            ) as inner_exc:
+                return None, _redact_text(str(inner_exc))
+        return None, _redact_text(str(exc))
+    except (
+        RouterError,
+        RuntimeError,
+        httpx.HTTPError,
+        OSError,
+        KeyError,
+        ValueError,
+    ) as exc:
         return None, _redact_text(str(exc))
 
 
@@ -454,6 +555,7 @@ def _probe_backup_and_elevation(
     try_elevation: bool,
     artifacts_out: dict[str, Any] | None = None,
     user_password: str = "",
+    sys_cfg: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], bool | None, str]:
     """Read backup config, test decryption, and optionally probe admin elevation."""
     backup_info: dict[str, Any] = {
@@ -472,7 +574,7 @@ def _probe_backup_and_elevation(
     admin_pwd: str | None = None
     elevation_error = ""
 
-    url_path = build_backup_url(dev_info or {}, oid_flags=flags)
+    url_path = build_backup_url(dev_info or {}, sys_cfg=sys_cfg, oid_flags=flags)
     raw_filename = Path(urlsplit(url_path).path).name or "_backupcfg.bin"
     raw_bytes: bytes | None = None
     redacted_xml = ""
@@ -743,7 +845,23 @@ def _probe_oid_schemas(client: Any, flags: dict[str, str]) -> dict[str, Any]:
         }
     )
 
-    gpon, err = _safe_dm_get(client, "DEV2_GPON_AUTH")
+    sys_cfg, err = _safe_dm_get(client, "DEV2_SYS_CFG")
+    oids["DEV2_SYS_CFG"] = (
+        {"error": err}
+        if sys_cfg is None
+        else {
+            "keys": sorted(str(k) for k in sys_cfg),
+            "fields": (
+                {"signStatus": str(sys_cfg["signStatus"])}
+                if sys_cfg.get("signStatus") not in (None, "")
+                else {}
+            ),
+        }
+    )
+
+    gpon, err = _safe_dm_get(client, "DEV2_GPON_AUTH", {"stack": "1,0,0,0,0,0"})
+    if gpon is None:
+        gpon, err = _safe_dm_get(client, "DEV2_GPON_AUTH")
     oids["DEV2_GPON_AUTH"] = (
         {"error": err}
         if gpon is None
@@ -782,7 +900,9 @@ def probe_authenticated(
             client.login(cand, password)
             logged_in_user = cand
             auth_info["login_ok"] = True
-            auth_info["login_user_used"] = cand
+            auth_info["login_user_used"] = (
+                cand.lower() if cand.lower() in {"user", "admin"} else "custom"
+            )
             break
         except (LoginLockedError, SessionBusyError) as exc:
             auth_info["error"] = _redact_text(str(exc))
@@ -803,6 +923,7 @@ def probe_authenticated(
         flags = {}
 
     dev_info, _ = _safe_dm_get(client, "DEV2_DEV_INFO")
+    sys_cfg, _ = _safe_dm_get(client, "DEV2_SYS_CFG")
 
     backup_info, elevation_ok, elevation_error = _probe_backup_and_elevation(
         client,
@@ -812,6 +933,7 @@ def probe_authenticated(
         try_elevation=try_elevation,
         artifacts_out=artifacts_out,
         user_password=password,
+        sys_cfg=sys_cfg,
     )
     auth_info["admin_elevation_ok"] = elevation_ok
     if elevation_error:
@@ -1311,17 +1433,17 @@ def write_probe_report(report: dict[str, Any], path: Path, *, as_json: bool = Fa
     path.write_text(content, encoding="utf-8")
 
 
-def write_probe_zip(
+def build_probe_zip_bytes(
     bundle: ProbeBundle,
-    path: Path,
     *,
     include_raw_backup: bool = False,
-) -> dict[str, Any]:
-    """Package reports, logs, web assets, and backup artifacts into a ZIP archive."""
+) -> tuple[bytes, list[str], bool]:
+    """Build a probe ZIP archive in memory and return `(zip_bytes, members, included_raw)`."""
     written: list[str] = []
     included_raw = bool(include_raw_backup and bundle.raw_backup_bytes)
+    buf = io.BytesIO()
 
-    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("report.md", bundle.markdown)
         written.append("report.md")
 
@@ -1351,6 +1473,21 @@ def write_probe_zip(
             zf.writestr(raw_member, bundle.raw_backup_bytes)
             written.append(raw_member)
 
+    return buf.getvalue(), written, included_raw
+
+
+def write_probe_zip(
+    bundle: ProbeBundle,
+    path: Path,
+    *,
+    include_raw_backup: bool = False,
+) -> dict[str, Any]:
+    """Package reports, logs, web assets, and backup artifacts into a ZIP archive."""
+    zip_bytes, written, included_raw = build_probe_zip_bytes(
+        bundle, include_raw_backup=include_raw_backup
+    )
+    path.write_bytes(zip_bytes)
+
     if included_raw and os.name == "posix":
         os.chmod(path, 0o600)
 
@@ -1359,3 +1496,48 @@ def write_probe_zip(
         "files": written,
         "included_raw_backup": included_raw,
     }
+
+
+def upload_probe_bundle(
+    bundle: ProbeBundle,
+    upload_url: str,
+    *,
+    timeout: float = 15.0,
+    http_client: Any = None,
+) -> dict[str, Any]:
+    """Upload a strictly redacted probe ZIP bundle (never includes raw `_backupcfg.bin`)."""
+    zip_bytes, written, included_raw = build_probe_zip_bytes(
+        bundle, include_raw_backup=False
+    )
+    if included_raw or any(
+        name.startswith("raw/") or name.endswith("_backupcfg.bin") for name in written
+    ):
+        raise RuntimeError("Refusing to upload raw router backup")
+
+    headers = {
+        "Content-Type": "application/zip",
+        "X-Probe-Client": "routerreclaim-probe",
+        "User-Agent": f"RouterReclaim-Probe/{__version__}",
+    }
+
+    try:
+        if http_client is not None:
+            resp = http_client.post(upload_url, content=zip_bytes, headers=headers)
+        else:
+            with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+                resp = client.post(upload_url, content=zip_bytes, headers=headers)
+    except (httpx.HTTPError, OSError) as exc:
+        raise RuntimeError(_redact_text(f"Upload failed: {exc}")) from exc
+
+    if not (200 <= resp.status_code < 300):
+        raise RuntimeError(_redact_text(f"Upload failed (HTTP {resp.status_code})"))
+
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise RuntimeError("Upload server returned an invalid response") from exc
+
+    if not isinstance(data, dict) or not str(data.get("report_id", "")).strip():
+        raise RuntimeError("Upload server response is missing report_id")
+
+    return {"ok": True, "report_id": str(data["report_id"]).strip()}

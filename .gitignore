@@ -14,3 +14,4 @@ build/
 xgb430v-setup-summary-*.txt
 .DS_Store
 .superpowers/
+src/xgb430v_bridge/probe_assets/upload_config.json

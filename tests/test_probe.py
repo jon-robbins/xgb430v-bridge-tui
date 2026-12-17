@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import io
 import json
 import os
 import re
@@ -21,15 +22,18 @@ from xgb430v_bridge.client import AuthError, RouterError, XGB430vClient
 from xgb430v_bridge.gui_mock import build_mock_backup_bytes, create_mock_client_factory
 from xgb430v_bridge.probe import (
     FEATURE_LABELS,
+    _redact_text,
     probe_authenticated,
     redact_backup_xml,
     render_markdown_report,
     run_compatibility_probe,
     run_compatibility_probe_bundle,
+    upload_probe_bundle,
     write_probe_zip,
 )
 from xgb430v_bridge.probe_gui import (
     ProbeGuiController,
+    _resolve_upload_url,
     build_probe_html_document,
     resolve_probe_assets_dir,
 )
@@ -334,7 +338,12 @@ def test_probe_gui_assets_controller_and_launcher(
         mock_mode=True,
     )
     boot = ctrl.bootstrap()
-    assert boot == {"ok": True, "discovered_host": "192.168.1.1", "mock_mode": True}
+    assert boot == {
+        "ok": True,
+        "discovered_host": "192.168.1.1",
+        "mock_mode": True,
+        "upload_enabled": False,
+    }
     assert ctrl.discover()["discovered_host"] == "192.168.1.1"
     assert ctrl.save_report("markdown")["ok"] is False
 
@@ -403,11 +412,14 @@ def test_redact_backup_xml_and_zip_bundle_scrubs_secrets(tmp_path: Path) -> None
         "<DslCpeConfig>"
         '<LANIPv4 val="192.168.1.1" />'
         '<ExternalIP val="203.0.113.42" />'
+        '<IPv6Addr val="2001:db8::42" />'
+        '<Contact val="owner@example.com" />'
+        '<WLAN><SSID val="HomeWiFi-Private" /></WLAN>'
         "<Users>"
         '<User instance=1><Username val="admin" /><Password val="CANARY_ADMIN_PW" /></User>'
         '<User instance=2><Username val="user" /><Password val="CANARY_USER_PW" /></User>'
         "</Users>"
-        '<WANPPPConnection><Username val="CANARY_PPPOE_USER" /><Password val="CANARY_PPPOE_PW" /></WANPPPConnection>'
+        '<WANPPPConnection><ConnectionType val="PPPoE" /><VLANID val="20" /><Enable val="1" /><Username val="CANARY_PPPOE_USER" /><Password val="CANARY_PPPOE_PW" /></WANPPPConnection>'
         '<X_TP_GponAuth><SN val="CANARY_GPON_SN" /><Password val="CANARY_GPON_PW" /></X_TP_GponAuth>'
         '<Line><SIP><AuthUsername val="CANARY_SIP_PHONE" /><AuthPassword val="CANARY_SIP_PW" /></SIP></Line>'
         '<MACAddress val="AA:BB:CC:DD:EE:FF" />'
@@ -417,8 +429,17 @@ def test_redact_backup_xml_and_zip_bundle_scrubs_secrets(tmp_path: Path) -> None
     assert "<DslCpeConfig>" in redacted_xml
     assert "<WANPPPConnection>" in redacted_xml
     assert "<X_TP_GponAuth>" in redacted_xml
-    assert "192.168.1.1" in redacted_xml
+    assert 'val="PPPoE"' in redacted_xml
+    assert 'val="20"' in redacted_xml
+    assert 'val="1"' in redacted_xml
     for secret in (
+        "192.168.1.1",
+        "203.0.113.42",
+        "2001:db8::42",
+        "owner@example.com",
+        "HomeWiFi-Private",
+        '"admin"',
+        '"user"',
         "CANARY_ADMIN_PW",
         "CANARY_USER_PW",
         "CANARY_PPPOE_USER",
@@ -428,9 +449,12 @@ def test_redact_backup_xml_and_zip_bundle_scrubs_secrets(tmp_path: Path) -> None
         "CANARY_SIP_PHONE",
         "CANARY_SIP_PW",
         "AA:BB:CC:DD:EE:FF",
-        "203.0.113.42",
     ):
         assert secret not in redacted_xml
+
+    assert _redact_text("connect user='alice' from 192.168.1.9 / 2001:db8::1 / me@example.org") == (
+        "connect user=[REDACTED] from [IP] / [IPV6] / [EMAIL]"
+    )
 
     backup_bytes = build_mock_backup_bytes(canary_xml)
 
@@ -467,10 +491,11 @@ def test_redact_backup_xml_and_zip_bundle_scrubs_secrets(tmp_path: Path) -> None
 
     bundle = run_compatibility_probe_bundle(
         "192.168.1.1",
-        username="user",
+        username="alice",
         password="CANARY_USER_PW",
         client_factory=CanaryBundleClient,
     )
+    assert bundle.report["authenticated"]["auth"]["login_user_used"] == "custom"
     default_zip = tmp_path / "safe.zip"
     write_probe_zip(bundle, default_zip, include_raw_backup=False)
     with zipfile.ZipFile(default_zip) as zf:
@@ -480,6 +505,8 @@ def test_redact_backup_xml_and_zip_bundle_scrubs_secrets(tmp_path: Path) -> None
         for member in names:
             blob = zf.read(member).decode("utf-8", errors="ignore")
             for secret in (
+                "alice",
+                "192.168.1.1",
                 "CANARY_ADMIN_PW",
                 "CANARY_USER_PW",
                 "CANARY_PPPOE_USER",
@@ -710,3 +737,97 @@ def test_probe_ui_assets_copy_fallback_and_webkit_user_select() -> None:
     assert 'execCommand("copy")' in js
     assert "Save Markdown" not in js
     assert "-webkit-user-select: none;" in css
+
+
+def test_upload_probe_bundle_strips_raw_backup_and_validates_response() -> None:
+    factory, _ = create_mock_client_factory("exposed")
+    bundle = run_compatibility_probe_bundle(
+        "192.168.1.1",
+        username="user",
+        password="pw",
+        client_factory=factory,
+    )
+    assert bundle.raw_backup_bytes is not None
+
+    captured: dict[str, Any] = {}
+
+    class FakeUploadHttp:
+        def post(self, url: str, content: bytes, headers: dict[str, str]) -> Any:
+            captured["url"] = url
+            captured["content"] = content
+            captured["headers"] = headers
+            return SimpleNamespace(
+                status_code=201,
+                json=lambda: {"ok": True, "report_id": "PRB-9F2A11C0"},
+            )
+
+    res = upload_probe_bundle(
+        bundle,
+        "https://probe.example/v1/submit",
+        http_client=FakeUploadHttp(),
+    )
+    assert res == {"ok": True, "report_id": "PRB-9F2A11C0"}
+    assert captured["url"] == "https://probe.example/v1/submit"
+    assert captured["headers"]["X-Probe-Client"] == "routerreclaim-probe"
+    with zipfile.ZipFile(io.BytesIO(captured["content"])) as zf:
+        names = set(zf.namelist())
+        assert "report.json" in names
+        assert not any(n.startswith("raw/") or n.endswith("_backupcfg.bin") for n in names)
+
+    class FailingUploadHttp:
+        def post(self, url: str, content: bytes, headers: dict[str, str]) -> Any:
+            _ = (url, content, headers)
+            return SimpleNamespace(status_code=503, json=dict)
+
+    with pytest.raises(RuntimeError, match="HTTP 503"):
+        upload_probe_bundle(
+            bundle,
+            "https://probe.example/v1/submit",
+            http_client=FailingUploadHttp(),
+        )
+
+
+def test_probe_controller_upload_resolution_and_upload_report(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cfg_dir = tmp_path / "assets"
+    cfg_dir.mkdir()
+    (cfg_dir / "upload_config.json").write_text(
+        json.dumps({"upload_url": "https://probe.example/v1/submit"}),
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("ROUTERRECLAIM_PROBE_UPLOAD_URL", raising=False)
+    assert _resolve_upload_url(assets_dir=cfg_dir) == "https://probe.example/v1/submit"
+    assert _resolve_upload_url("http://insecure.example/v1/submit", assets_dir=cfg_dir) == (
+        "https://probe.example/v1/submit"
+    )
+    assert _resolve_upload_url("http://127.0.0.1:8096/v1/submit") == (
+        "http://127.0.0.1:8096/v1/submit"
+    )
+
+    factory, mock_host = create_mock_client_factory("exposed")
+    ctrl_disabled = ProbeGuiController(
+        client_factory=factory,
+        discover_fn=lambda: mock_host,
+        mock_mode=True,
+        upload_url="",
+    )
+    assert ctrl_disabled.bootstrap()["upload_enabled"] is False
+    ctrl_disabled.run_probe("", "auto", "any-pw")
+    assert ctrl_disabled.upload_report()["ok"] is False
+
+    ctrl_enabled = ProbeGuiController(
+        client_factory=factory,
+        discover_fn=lambda: mock_host,
+        mock_mode=True,
+        upload_url="https://probe.example/v1/submit",
+    )
+    assert ctrl_enabled.bootstrap()["upload_enabled"] is True
+    assert ctrl_enabled.upload_report()["ok"] is False  # no probe run yet
+    ctrl_enabled.run_probe("", "auto", "any-pw")
+    monkeypatch.setattr(
+        "xgb430v_bridge.probe_gui.upload_probe_bundle",
+        lambda _bundle, url: {"ok": True, "report_id": "PRB-1234ABCD", "url": url},
+    )
+    assert ctrl_enabled.upload_report() == {"ok": True, "report_id": "PRB-1234ABCD"}
