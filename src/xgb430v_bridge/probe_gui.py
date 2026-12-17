@@ -31,6 +31,7 @@ from xgb430v_bridge.gui_mock import MOCK_STATES, create_mock_client_factory
 from xgb430v_bridge.probe import (
     FEATURE_LABELS,
     ProbeBundle,
+    _redact_text,
     run_compatibility_probe_bundle,
     write_probe_report,
     write_probe_zip,
@@ -132,13 +133,21 @@ class ProbeGuiController:
         clean_pwd = password or None
 
         with self._lock:
-            bundle = run_compatibility_probe_bundle(
-                target_host,
-                username=clean_user,
-                password=clean_pwd,
-                timeout=6.0,
-                client_factory=self._client_factory,
-            )
+            try:
+                bundle = run_compatibility_probe_bundle(
+                    target_host,
+                    username=clean_user,
+                    password=clean_pwd,
+                    timeout=6.0,
+                    client_factory=self._client_factory,
+                )
+            except Exception as exc:
+                logger.exception("Compatibility probe raised unexpected error")
+                msg = _redact_text(str(exc)).strip()
+                return {
+                    "ok": False,
+                    "error": msg or "Compatibility probe failed.",
+                }
             self._last_bundle = bundle
 
         overall = bundle.report.get("feasibility", {}).get("overall", "unknown")

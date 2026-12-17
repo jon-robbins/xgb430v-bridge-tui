@@ -167,11 +167,11 @@ class XGB430vClient:
     def login(self, username: str, password: str, *, force_takeover: bool = True) -> None:
         """Authenticate via `/cgi/getGDPRParm` -> `/cgi_gdpr?9` (`/cgi/login`) -> `GET /`."""
         logger.debug("Logging in to %s as user=%r (force_takeover=%s)", self.base_url, username, force_takeover)
-        self.encryptor = GdprEncryptor()
+        encryptor = GdprEncryptor()
         params = self._fetch_gdpr_params()
-        self.encryptor.set_rsa_key(params["nn"], params["ee"])
-        self.encryptor.set_seq(params["seq"])
-        self.encryptor.set_hash(username, password)
+        encryptor.set_rsa_key(params["nn"], params["ee"])
+        encryptor.set_seq(params["seq"])
+        encryptor.set_hash(username, password)
 
         is_logined, is_busy = self._check_busy()
         if is_busy and not force_takeover:
@@ -193,7 +193,7 @@ class XGB430vClient:
             "oid": "/cgi/login",
         }
         plain = json.dumps(payload, separators=(",", ":")) + "\r\n"
-        enc = self.encryptor.encrypt_request(plain, is_login=True)
+        enc = encryptor.encrypt_request(plain, is_login=True)
         resp = self._http.post(
             "/cgi_gdpr?9",
             content=enc.to_wire().encode("ascii"),
@@ -203,7 +203,7 @@ class XGB430vClient:
             logger.debug("Login HTTP error for %s: status=%s", self.base_url, resp.status_code)
             raise AuthError(f"Login HTTP error {resp.status_code}")
 
-        decrypted = self.encryptor.aes_decrypt_raw(resp.text)
+        decrypted = encryptor.aes_decrypt_raw(resp.text)
         ret_match = _RE_RET.search(decrypted)
         ret_code = int(ret_match.group(1)) if ret_match else -1
         if ret_code != 0:
@@ -223,6 +223,7 @@ class XGB430vClient:
         tok_match = _RE_TOKEN.search(root.text)
         if not tok_match:
             raise AuthError("Login succeeded but TokenID was not found in root HTML")
+        self.encryptor = encryptor
         self.token = tok_match.group(1)
         self.username = username
         self._logged_in = True
@@ -238,6 +239,7 @@ class XGB430vClient:
         finally:
             self._logged_in = False
             self.token = ""
+            self._http.cookies.clear()
 
     def _dm_request(
         self,

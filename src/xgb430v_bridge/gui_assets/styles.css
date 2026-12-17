@@ -90,6 +90,7 @@ body {
   font-size: 13px;
   line-height: 1.4;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .hidden {
@@ -143,6 +144,7 @@ body {
   border-radius: 6px;
   outline: none;
   user-select: text;
+  -webkit-user-select: text;
 }
 
 .native-select {

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from rich.console import Console
@@ -88,6 +88,7 @@ MAX_WEB_BYTES = 4 * 1024 * 1024
 _KNOWN_WEB_ASSET_PATHS: tuple[str, ...] = (
     "/js/oid_str.js",
     "/js/proxy.js",
+    "/js/gdprProxy.js",
     "/js/tpEncrypt.js",
     "/js/encrypt.js",
     "/js/su.js",
@@ -256,7 +257,14 @@ def _normalize_base_url(host: str, scheme: str = "http") -> str:
 def _extract_script_names(html_text: str) -> list[str]:
     names: list[str] = []
     for src in _RE_SCRIPT_SRC.findall(html_text):
-        path = urlsplit(src).path.strip()
+        raw = src.strip()
+        parsed = urlsplit(raw)
+        if not raw or parsed.netloc or parsed.scheme:
+            continue
+        resolved = urljoin("http://router/", raw)
+        path = urlsplit(resolved).path.strip()
+        if path and not path.startswith("/"):
+            path = f"/{path}"
         if path and path not in names:
             names.append(path)
         if len(names) >= 25:
@@ -419,7 +427,7 @@ def _safe_dm_get(client: Any, oid: str) -> tuple[dict[str, Any] | None, str]:
     try:
         res = client.dm_get(oid)
         return (res if isinstance(res, dict) else {}), ""
-    except (RouterError, httpx.HTTPError, OSError, KeyError, ValueError, TypeError) as exc:
+    except (RouterError, RuntimeError, httpx.HTTPError, OSError, KeyError, ValueError, TypeError) as exc:
         return None, _redact_text(str(exc))
 
 
@@ -427,7 +435,7 @@ def _safe_dm_get_list(client: Any, oid: str) -> tuple[list[dict[str, Any]] | Non
     try:
         res = client.dm_get_list(oid)
         return (res if isinstance(res, list) else []), ""
-    except (RouterError, httpx.HTTPError, OSError, KeyError, ValueError, TypeError) as exc:
+    except (RouterError, RuntimeError, httpx.HTTPError, OSError, KeyError, ValueError, TypeError) as exc:
         return None, _redact_text(str(exc))
 
 
@@ -445,7 +453,8 @@ def _probe_backup_and_elevation(
     logged_in_as: str,
     try_elevation: bool,
     artifacts_out: dict[str, Any] | None = None,
-) -> tuple[dict[str, Any], bool | None]:
+    user_password: str = "",
+) -> tuple[dict[str, Any], bool | None, str]:
     """Read backup config, test decryption, and optionally probe admin elevation."""
     backup_info: dict[str, Any] = {
         "download_ok": False,
@@ -461,6 +470,7 @@ def _probe_backup_and_elevation(
     }
     admin_elevation_ok: bool | None = None
     admin_pwd: str | None = None
+    elevation_error = ""
 
     url_path = build_backup_url(dev_info or {}, oid_flags=flags)
     raw_filename = Path(urlsplit(url_path).path).name or "_backupcfg.bin"
@@ -497,13 +507,37 @@ def _probe_backup_and_elevation(
         artifacts_out["backup_redacted_xml"] = redacted_xml
 
     if logged_in_as.lower() != "admin" and try_elevation and admin_pwd:
+        logout_fn = getattr(client, "logout", None)
+        if callable(logout_fn):
+            with suppress(RouterError, httpx.HTTPError, OSError):
+                logout_fn()
         try:
             client.login("admin", admin_pwd)
             admin_elevation_ok = True
-        except (LoginLockedError, SessionBusyError, AuthError, RouterError):
+        except (
+            LoginLockedError,
+            SessionBusyError,
+            AuthError,
+            RouterError,
+            RuntimeError,
+            httpx.HTTPError,
+            OSError,
+        ) as exc:
             admin_elevation_ok = False
+            elevation_error = _redact_text(str(exc))
+            if not isinstance(exc, LoginLockedError) and user_password:
+                with suppress(
+                    LoginLockedError,
+                    SessionBusyError,
+                    AuthError,
+                    RouterError,
+                    RuntimeError,
+                    httpx.HTTPError,
+                    OSError,
+                ):
+                    client.login(logged_in_as, user_password)
 
-    return backup_info, admin_elevation_ok
+    return backup_info, admin_elevation_ok, elevation_error
 
 
 def _collect_authenticated_web_assets(
@@ -756,7 +790,7 @@ def probe_authenticated(
         except AuthError as exc:
             auth_info["error"] = _redact_text(str(exc))
             continue
-        except (RouterError, httpx.HTTPError, OSError) as exc:
+        except (RouterError, RuntimeError, httpx.HTTPError, OSError) as exc:
             auth_info["error"] = _redact_text(str(exc))
             return {"auth": auth_info, "oid_flags": {}, "backup": {}, "oids": {}}
 
@@ -770,15 +804,18 @@ def probe_authenticated(
 
     dev_info, _ = _safe_dm_get(client, "DEV2_DEV_INFO")
 
-    backup_info, elevation_ok = _probe_backup_and_elevation(
+    backup_info, elevation_ok, elevation_error = _probe_backup_and_elevation(
         client,
         flags=flags,
         dev_info=dev_info,
         logged_in_as=logged_in_user,
         try_elevation=try_elevation,
         artifacts_out=artifacts_out,
+        user_password=password,
     )
     auth_info["admin_elevation_ok"] = elevation_ok
+    if elevation_error:
+        auth_info["elevation_error"] = elevation_error
 
     if artifacts_out is not None:
         web_assets = artifacts_out.setdefault("web_assets", {})
@@ -837,7 +874,7 @@ def evaluate_feasibility(report: dict[str, Any]) -> dict[str, Any]:
             "management_ip_change",
         ):
             features[key] = _feat("untested", "Run probe with router credentials to test this feature.")
-        overall = "partial_support" if gdpr_ok else "unsupported_platform"
+        overall = "needs_auth" if gdpr_ok else "unsupported_platform"
         return {"overall": overall, "features": features}
 
     if not auth.get("login_ok"):
@@ -852,7 +889,7 @@ def evaluate_feasibility(report: dict[str, Any]) -> dict[str, Any]:
             "management_ip_change",
         ):
             features[key] = _feat("untested", "Requires a valid login session to inspect.")
-        overall = "partial_support" if gdpr_ok else "unsupported_platform"
+        overall = "auth_failed" if gdpr_ok else "unsupported_platform"
         return {"overall": overall, "features": features}
 
     login_user = str(auth.get("login_user_used", ""))
@@ -1174,12 +1211,14 @@ def render_markdown_report(report: dict[str, Any]) -> str:
     feasibility = report.get("feasibility", {})
     overall = feasibility.get("overall", "unknown")
     features = feasibility.get("features", {})
+    auth = report.get("authenticated", {}).get("auth", {})
     dev_fields = report.get("authenticated", {}).get("oids", {}).get("DEV2_DEV_INFO", {}).get(
         "fields", {}
     )
     root = report.get("unauthenticated", {}).get("root", {})
 
-    model = dev_fields.get("modelName") or root.get("title") or "Unknown"
+    fallback_model = "Unknown" if auth.get("login_ok") else "Login required"
+    model = dev_fields.get("modelName") or root.get("title") or fallback_model
     hw = dev_fields.get("hardwareVersion", "—")
     fw = dev_fields.get("softwareVersion", "—")
     prod_id = dev_fields.get("X_TP_ProductID", "—")
@@ -1232,11 +1271,13 @@ def render_probe_summary(report: dict[str, Any], console: Console) -> None:
     feasibility = report.get("feasibility", {})
     overall = str(feasibility.get("overall", "unknown"))
     features = feasibility.get("features", {})
+    auth = report.get("authenticated", {}).get("auth", {})
     dev_fields = report.get("authenticated", {}).get("oids", {}).get("DEV2_DEV_INFO", {}).get(
         "fields", {}
     )
 
-    model = dev_fields.get("modelName") or "Unknown"
+    fallback_model = "Unknown" if auth.get("login_ok") else "Login required"
+    model = dev_fields.get("modelName") or fallback_model
     fw = dev_fields.get("softwareVersion") or "—"
     console.print(f"\n[bold]Overall verdict:[/bold] {overall}")
     console.print(f"[dim]Model: {model} · Firmware: {fw}[/dim]\n")

@@ -17,10 +17,11 @@ from typing import Any
 import pytest
 
 from xgb430v_bridge import cli, probe_gui
-from xgb430v_bridge.client import RouterError
+from xgb430v_bridge.client import AuthError, RouterError, XGB430vClient
 from xgb430v_bridge.gui_mock import build_mock_backup_bytes, create_mock_client_factory
 from xgb430v_bridge.probe import (
     FEATURE_LABELS,
+    probe_authenticated,
     redact_backup_xml,
     render_markdown_report,
     run_compatibility_probe,
@@ -520,3 +521,192 @@ def test_cli_probe_zip_bundle_with_and_without_raw_backup(
     capsys.readouterr()
     with zipfile.ZipFile(raw_zip) as zf:
         assert any(n.startswith("raw/") and n.endswith("_backupcfg.bin") for n in zf.namelist())
+
+
+def test_client_login_failure_preserves_encryptor_and_logout_clears_cookies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = XGB430vClient("192.168.1.1", timeout=2.0)
+    try:
+        client.encryptor.set_rsa_key("BEEA" * 32, "010001")
+        client.encryptor.set_seq("42")
+        client.encryptor.set_hash("user", "pw")
+        orig_enc = client.encryptor
+        orig_nn = orig_enc.nn
+        orig_ee = orig_enc.ee
+        orig_hash = orig_enc.hash_hex
+
+        client._logged_in = True
+        client.token = "tok-1"
+        client._http.cookies.set("JSESSIONID", "abc123")
+
+        def _failing_params() -> dict[str, str]:
+            raise RouterError("busy")
+
+        monkeypatch.setattr(client, "_fetch_gdpr_params", _failing_params)
+        with pytest.raises(RouterError, match="busy"):
+            client.login("admin", "other")
+
+        assert client.encryptor is orig_enc
+        assert client.encryptor.nn == orig_nn
+        assert client.encryptor.ee == orig_ee
+        assert client.encryptor.hash_hex == orig_hash
+        assert client._logged_in is True
+
+        monkeypatch.setattr(client, "dm_cgi", lambda _path, data=None: "$.ret=0;")
+        client.logout()
+        assert client._logged_in is False
+        assert client.token == ""
+        assert len(client._http.cookies) == 0
+    finally:
+        client._logged_in = False
+        client.close()
+
+
+def test_probe_elevation_logs_out_first_and_recovers_user_session_on_failure() -> None:
+    backup_xml = (
+        '<?xml version="1.0"?><DslCpeConfig><Users>'
+        '<User instance=1><Username val="admin" /><Password val="adm-pw" /></User>'
+        "</Users></DslCpeConfig>"
+    )
+    backup_bytes = build_mock_backup_bytes(backup_xml)
+    events: list[str] = []
+
+    class ElevationRecoveryClient:
+        def __init__(self) -> None:
+            self.logged_in_user = ""
+
+        def login(self, username: str, password: str) -> None:
+            _ = password
+            events.append(f"login:{username}")
+            if username == "admin":
+                raise AuthError("Admin elevation rejected")
+            self.logged_in_user = username
+
+        def logout(self) -> None:
+            events.append(f"logout:{self.logged_in_user}")
+            self.logged_in_user = ""
+
+        def fetch_oid_flags(self) -> dict[str, str]:
+            return {}
+
+        def download_raw(self, path: str) -> bytes:
+            if path.endswith("_backupcfg.bin"):
+                return backup_bytes
+            raise RouterError("404")
+
+        def dm_get(self, oid: str) -> dict[str, Any]:
+            if not self.logged_in_user:
+                raise RuntimeError("RSA public key (nn/ee) not set")
+            if oid == "DEV2_DEV_INFO":
+                return {"modelName": "XGB430v Pro"}
+            return {}
+
+        def dm_get_list(self, oid: str) -> list[dict[str, Any]]:
+            _ = oid
+            if not self.logged_in_user:
+                raise RuntimeError("RSA public key (nn/ee) not set")
+            return []
+
+    client = ElevationRecoveryClient()
+    result = probe_authenticated(client, username="user", password="user-pw")
+    assert events == ["login:user", "logout:user", "login:admin", "login:user"]
+    assert result["auth"]["login_ok"] is True
+    assert result["auth"]["admin_elevation_ok"] is False
+    assert "Admin elevation rejected" in result["auth"]["elevation_error"]
+    assert result["oids"]["DEV2_DEV_INFO"]["fields"]["modelName"] == "XGB430v Pro"
+
+
+def test_probe_verdict_needs_auth_and_auth_failed() -> None:
+    class FakeGdprHttp:
+        def get(self, path: str) -> Any:
+            if path == "/":
+                return SimpleNamespace(
+                    status_code=200,
+                    headers={"server": "", "location": ""},
+                    text="<html><head><title></title></head><body></body></html>",
+                )
+            return SimpleNamespace(status_code=404, headers={}, text="")
+
+        def post(self, path: str, content: bytes = b"", headers: Any = None) -> Any:
+            _ = (content, headers)
+            if path == "/cgi/getGDPRParm":
+                return SimpleNamespace(
+                    status_code=200,
+                    headers={},
+                    text='var ee="010001";\nvar nn="' + ("AA" * 64) + '";\nvar seq="123";\n$.ret=0;',
+                )
+            if path == "/cgi/getBusy":
+                return SimpleNamespace(status_code=200, headers={}, text="var isBusy=0;")
+            return SimpleNamespace(status_code=404, headers={}, text="")
+
+    no_auth = run_compatibility_probe("192.168.1.1", http_client=FakeGdprHttp())
+    assert no_auth["feasibility"]["overall"] == "needs_auth"
+    assert "Login required" in render_markdown_report(no_auth)
+
+    class FailingLoginClient:
+        def __init__(self, host: str, timeout: float) -> None:
+            _ = (host, timeout)
+
+        def login(self, username: str, password: str) -> None:
+            _ = (username, password)
+            raise AuthError("Incorrect username or password (error 71233)")
+
+        def close(self) -> None:
+            return None
+
+    bad_auth = run_compatibility_probe(
+        "192.168.1.1",
+        username="user",
+        password="wrong",
+        http_client=FakeGdprHttp(),
+        client_factory=FailingLoginClient,
+    )
+    assert bad_auth["feasibility"]["overall"] == "auth_failed"
+
+
+def test_probe_normalizes_relative_script_paths_and_captures_web_assets() -> None:
+    class RelativeScriptsHttp:
+        def get(self, path: str) -> Any:
+            if path == "/":
+                return SimpleNamespace(
+                    status_code=200,
+                    headers={"server": "", "location": ""},
+                    text=(
+                        "<html><head>"
+                        '<script src="../js/tpEncrypt.js"></script>'
+                        '<script src="../js/gdprProxy.js"></script>'
+                        '<script src="https://evil.example/external.js"></script>'
+                        "</head><body></body></html>"
+                    ),
+                )
+            if path == "/js/tpEncrypt.js":
+                return SimpleNamespace(status_code=200, headers={}, content=b"// tpEncrypt", text="// tpEncrypt")
+            if path == "/js/gdprProxy.js":
+                return SimpleNamespace(status_code=200, headers={}, content=b"// gdprProxy", text="// gdprProxy")
+            return SimpleNamespace(status_code=404, headers={}, text="")
+
+        def post(self, path: str, content: bytes = b"", headers: Any = None) -> Any:
+            _ = (content, headers)
+            if path == "/cgi/getGDPRParm":
+                return SimpleNamespace(
+                    status_code=200,
+                    headers={},
+                    text='var ee="010001";\nvar nn="' + ("AA" * 64) + '";\nvar seq="123";',
+                )
+            return SimpleNamespace(status_code=404, headers={}, text="")
+
+    bundle = run_compatibility_probe_bundle("192.168.1.1", http_client=RelativeScriptsHttp())
+    assert bundle.report["unauthenticated"]["root"]["scripts"] == [
+        "/js/tpEncrypt.js",
+        "/js/gdprProxy.js",
+    ]
+    assert {"index.html", "js/tpEncrypt.js", "js/gdprProxy.js"} <= set(bundle.web_assets.keys())
+
+
+def test_probe_ui_assets_copy_fallback_and_webkit_user_select() -> None:
+    js = (PROBE_ASSETS_DIR / "app.js").read_text(encoding="utf-8")
+    css = (PROBE_ASSETS_DIR / "styles.css").read_text(encoding="utf-8")
+    assert 'execCommand("copy")' in js
+    assert "Save Markdown" not in js
+    assert "-webkit-user-select: none;" in css

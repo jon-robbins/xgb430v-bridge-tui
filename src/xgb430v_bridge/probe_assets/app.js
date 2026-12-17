@@ -89,6 +89,12 @@
     if (overall === "partial_support") {
       return { dot: "warn", label: "Partial support" };
     }
+    if (overall === "needs_auth") {
+      return { dot: "info", label: "Password needed for full check" };
+    }
+    if (overall === "auth_failed") {
+      return { dot: "bad", label: "Login failed" };
+    }
     return { dot: "bad", label: "Unsupported platform" };
   }
 
@@ -127,11 +133,14 @@
     $("verdict-text").textContent = vp.label;
     $("verdict-code").textContent = overall;
 
+    const auth = (report.authenticated || {}).auth || {};
     const devFields =
       (((report.authenticated || {}).oids || {}).DEV2_DEV_INFO || {}).fields || {};
     const rootTitle = ((report.unauthenticated || {}).root || {}).title || "";
+    const fallbackModel =
+      overall === "needs_auth" || overall === "auth_failed" ? "Login required" : "Unknown";
 
-    $("res-model").textContent = devFields.modelName || rootTitle || "Unknown";
+    $("res-model").textContent = devFields.modelName || rootTitle || fallbackModel;
     $("res-hardware").textContent = devFields.hardwareVersion || "—";
     $("res-firmware").textContent = devFields.softwareVersion || "—";
     $("res-product-id").textContent = devFields.X_TP_ProductID || "—";
@@ -179,6 +188,17 @@
     rawBox.classList.toggle("hidden", !info.has_raw_backup);
 
     $("results-section").classList.remove("hidden");
+
+    if (overall === "needs_auth") {
+      showNotice(
+        "TP-Link GDPR API detected. Enter your router password above to inspect model, firmware, and feature support.",
+        ""
+      );
+    } else if (overall === "auth_failed") {
+      showNotice(auth.error || "Router rejected the username or password.", "bad");
+    }
+
+    $("results-section").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function runDetect() {
@@ -242,15 +262,38 @@
       return;
     }
     const btn = $("btn-copy-md");
-    try {
-      await navigator.clipboard.writeText(state.lastMarkdown);
+    let copied = false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(state.lastMarkdown);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      const ta = document.createElement("textarea");
+      ta.value = state.lastMarkdown;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      }
+      document.body.removeChild(ta);
+    }
+    if (copied) {
       const orig = btn.textContent;
       btn.textContent = "Copied";
       setTimeout(() => {
         btn.textContent = orig;
       }, 1500);
-    } catch {
-      showNotice("Could not access clipboard; use Save Markdown instead.", "bad");
+    } else {
+      showNotice("Could not access clipboard; use Save Report ZIP instead.", "bad");
     }
   }
 
