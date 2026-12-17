@@ -234,7 +234,7 @@
     const pop = $("help-popover");
     if (pop) {
       pop.classList.add("hidden");
-      pop.textContent = "";
+      pop.replaceChildren();
     }
     if (activeHelpBtn) {
       activeHelpBtn.setAttribute("aria-expanded", "false");
@@ -248,12 +248,23 @@
       return;
     }
     closeHelpPopover();
-    const key = btn.getAttribute("data-help-key");
+    const overviewKey = btn.getAttribute("data-help-overview");
+    const techKey = btn.getAttribute("data-help-tech");
     const pop = $("help-popover");
-    if (!key || !pop) {
+    if (!pop) {
       return;
     }
-    pop.textContent = t(key);
+    const nodes = [];
+    if (overviewKey) {
+      nodes.push(el("div", { className: "help-popover-overview" }, t(overviewKey)));
+    }
+    if (techKey) {
+      nodes.push(el("div", { className: "help-popover-tech" }, t(techKey)));
+    }
+    if (!nodes.length) {
+      return;
+    }
+    pop.replaceChildren(...nodes);
     pop.classList.remove("hidden");
     const rect = btn.getBoundingClientRect();
     const popRect = pop.getBoundingClientRect();
