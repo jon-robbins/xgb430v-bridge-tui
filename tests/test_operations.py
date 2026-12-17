@@ -11,12 +11,16 @@ from xgb430v_bridge.client import AuthError, LoginLockedError
 from xgb430v_bridge.operations import (
     RouterStatus,
     active_mgmt_lan_ports,
+    detect_pon_internet_vlan,
     download_and_decrypt_backup,
     enable_bridge,
     eth_port_status,
+    generate_strong_password,
     harden_router,
     parse_eth_port_map,
     revert_bridge,
+    set_cwmp_enabled,
+    set_wifi_enabled,
     smart_login,
     validate_router_password,
 )
@@ -218,3 +222,83 @@ def test_smart_login_falls_back_to_admin_and_respects_lockout() -> None:
     with pytest.raises(LoginLockedError):
         smart_login(lc, "any")  # type: ignore[arg-type]
     assert lc.attempts == ["user"]
+
+
+def test_set_cwmp_enabled_toggles_flag_and_supports_dry_run() -> None:
+    client = FakeClient()
+    dry = set_cwmp_enabled(client, enabled=False, dry_run=True)  # type: ignore[arg-type]
+    assert len(dry) == 1
+    assert client.calls == []
+
+    set_cwmp_enabled(client, enabled=False, dry_run=False)  # type: ignore[arg-type]
+    set_cwmp_enabled(client, enabled=True, dry_run=False)  # type: ignore[arg-type]
+    assert client.calls == [
+        ("set", "DEV2_MANAGEMENT_SERVER", {"enableCWMP": "0"}),
+        ("set", "DEV2_MANAGEMENT_SERVER", {"enableCWMP": "1"}),
+    ]
+
+
+def test_set_wifi_enabled_turns_radios_off_and_on() -> None:
+    client = FakeClient()
+    dry_off = set_wifi_enabled(client, enabled=False, dry_run=True)  # type: ignore[arg-type]
+    assert len(dry_off) == 2
+    assert client.calls == []
+
+    # Already enabled -> no-op when enabling
+    assert set_wifi_enabled(client, enabled=True, dry_run=False) == []  # type: ignore[arg-type]
+    assert client.calls == []
+
+    actions_off = set_wifi_enabled(client, enabled=False, dry_run=False)  # type: ignore[arg-type]
+    assert len(actions_off) == 2
+    assert client.calls == [
+        ("set", "DEV2_ADT_WIFI_COMMON", {"stack": "1,0,0,0,0,0", "primaryEnable": "0"}),
+        ("set", "DEV2_ADT_WIFI_COMMON", {"stack": "2,0,0,0,0,0", "primaryEnable": "0"}),
+    ]
+
+    client.calls.clear()
+    for wf in client.wifis:
+        wf["primaryEnable"] = "0"
+    actions_on = set_wifi_enabled(client, enabled=True, dry_run=False)  # type: ignore[arg-type]
+    assert len(actions_on) == 2
+    assert client.calls == [
+        ("set", "DEV2_ADT_WIFI_COMMON", {"stack": "1,0,0,0,0,0", "primaryEnable": "1"}),
+        ("set", "DEV2_ADT_WIFI_COMMON", {"stack": "2,0,0,0,0,0", "primaryEnable": "1"}),
+    ]
+
+
+def test_harden_router_optional_disable_cwmp() -> None:
+    client = FakeClient()
+    harden_router(client, disable_cwmp=True, dry_run=False)  # type: ignore[arg-type]
+    assert client.calls[0] == ("set", "DEV2_MANAGEMENT_SERVER", {"enableCWMP": "0"})
+    assert [c[1] for c in client.calls] == [
+        "DEV2_MANAGEMENT_SERVER",
+        "DEV2_HTTP_CFG",
+        "DEV2_TELNET_CFG",
+        "DEV2_SSH_CFG",
+    ]
+
+
+def test_detect_pon_internet_vlan_and_password_generator() -> None:
+    st = RouterStatus(
+        wans=[
+            {"accessMode": "PON", "connType": "StaticIP", "serviceType": "VOIP", "vlanID": "2", "enable": "1"},
+            {"accessMode": "PON", "connType": "PPPoE", "serviceType": "Internet", "vlanID": "20", "vlanPr": "0", "enable": "1"},
+        ]
+    )
+    assert detect_pon_internet_vlan(st) == ("20", "0")
+    st_bridge = RouterStatus(
+        wans=[
+            {"accessMode": "PON", "connType": "Bridge", "serviceType": "Others", "vlanID": "35", "vlanPr": "1", "enable": "1"},
+        ]
+    )
+    assert detect_pon_internet_vlan(st_bridge) == ("35", "1")
+    assert detect_pon_internet_vlan(RouterStatus()) == ("20", "0")
+
+    pwd = generate_strong_password(18)
+    assert len(pwd) == 18
+    validate_router_password(pwd, "old-password-1")
+
+    with pytest.raises(ValueError):
+        generate_strong_password(5)
+    with pytest.raises(ValueError):
+        generate_strong_password(33)

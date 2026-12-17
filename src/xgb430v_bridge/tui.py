@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import os
-import secrets
-import string
 from datetime import datetime
 from pathlib import Path
 
@@ -23,10 +21,12 @@ from xgb430v_bridge.operations import (
     RouterStatus,
     active_mgmt_lan_ports,
     change_lan_ip,
+    detect_pon_internet_vlan,
     download_and_decrypt_backup,
     enable_bridge,
     eth_port_status,
     fetch_status,
+    generate_strong_password,
     harden_router,
     revert_bridge,
     rotate_password,
@@ -68,11 +68,7 @@ def _voip_wan(status: RouterStatus) -> dict[str, str] | None:
 
 def _detect_pon_internet_vlan(status: RouterStatus) -> tuple[str, str]:
     """Auto-detect the ISP's GPON Internet VLAN ID and 802.1p priority from live WANs."""
-    for conn_type in ("PPPoE", "Bridge"):
-        for w in status.wans:
-            if w["accessMode"] == "PON" and w["connType"] == conn_type and w.get("vlanID"):
-                return str(w["vlanID"]), str(w.get("vlanPr") or "0")
-    return "20", "0"
+    return detect_pon_internet_vlan(status)
 
 
 def _remote_is_locked(status: RouterStatus) -> bool:
@@ -271,14 +267,7 @@ def render_credentials(
 
 
 def _generate_strong_password(length: int = 18) -> str:
-    alphabet = string.ascii_letters + string.digits + "!@#$%^&*?"
-    while True:
-        pwd = "".join(secrets.choice(alphabet) for _ in range(length))
-        try:
-            validate_router_password(pwd, "")
-            return pwd
-        except ValueError:
-            continue
+    return generate_strong_password(length)
 
 
 def _confirm_actions(title: str, actions: list[str]) -> bool:

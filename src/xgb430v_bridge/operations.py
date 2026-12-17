@@ -5,6 +5,8 @@ from __future__ import annotations
 import ipaddress
 import os
 import re
+import secrets
+import string
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -388,17 +390,68 @@ def enable_bridge(
     return actions
 
 
+def detect_pon_internet_vlan(status: RouterStatus) -> tuple[str, str]:
+    """Auto-detect the ISP's GPON Internet VLAN ID and 802.1p priority from live WANs."""
+    for conn_type in ("PPPoE", "Bridge"):
+        for w in status.wans:
+            if w.get("accessMode") == "PON" and w.get("connType") == conn_type and w.get("vlanID"):
+                return str(w["vlanID"]), str(w.get("vlanPr") or "0")
+    return "20", "0"
+
+
+def set_cwmp_enabled(
+    client: XGB430vClient,
+    *,
+    enabled: bool,
+    dry_run: bool = False,
+) -> list[str]:
+    """Enable or disable TR-069 / CWMP (ISP remote ACS management)."""
+    val = "1" if enabled else "0"
+    verb = "Enable" if enabled else "Disable"
+    actions = [f"{verb} TR-069 / CWMP (DEV2_MANAGEMENT_SERVER.enableCWMP = '{val}')"]
+    if not dry_run:
+        client.dm_set("DEV2_MANAGEMENT_SERVER", {"enableCWMP": val})
+    return actions
+
+
+def set_wifi_enabled(
+    client: XGB430vClient,
+    *,
+    enabled: bool,
+    dry_run: bool = False,
+) -> list[str]:
+    """Enable or disable all Wi-Fi primary radios not already in the target state."""
+    target = "1" if enabled else "0"
+    verb = "Enable" if enabled else "Disable"
+    actions: list[str] = []
+    wifis = client.dm_get_list("DEV2_ADT_WIFI_COMMON")
+    for wf in wifis:
+        band = wf.get("band", wf.get("stack", ""))
+        if str(wf.get("primaryEnable", "0")) != target:
+            actions.append(f"{verb} Wi-Fi radio {band} (DEV2_ADT_WIFI_COMMON)")
+            if not dry_run:
+                client.dm_set(
+                    "DEV2_ADT_WIFI_COMMON",
+                    {"stack": wf["stack"], "primaryEnable": target},
+                )
+    return actions
+
+
 def harden_router(
     client: XGB430vClient,
     *,
+    disable_cwmp: bool = False,
     disable_remote_http: bool = True,
     disable_telnet: bool = True,
     disable_ssh: bool = True,
     disable_wifi: bool = False,
     dry_run: bool = False,
 ) -> list[str]:
-    """Disable remote HTTP/HTTPS, Telnet, SSH, and optionally Wi-Fi radios."""
+    """Disable remote HTTP/HTTPS, Telnet, SSH, and optionally CWMP and Wi-Fi radios."""
     actions: list[str] = []
+
+    if disable_cwmp:
+        actions.extend(set_cwmp_enabled(client, enabled=False, dry_run=dry_run))
 
     if disable_remote_http:
         actions.append("Disable remote HTTP/HTTPS and keep Referer check enabled (DEV2_HTTP_CFG)")
@@ -426,16 +479,7 @@ def harden_router(
             client.dm_set("DEV2_SSH_CFG", {"localEnabled": "0", "remoteEnabled": "0"})
 
     if disable_wifi:
-        wifis = client.dm_get_list("DEV2_ADT_WIFI_COMMON")
-        for wf in wifis:
-            band = wf.get("band", wf.get("stack", ""))
-            if str(wf.get("primaryEnable", "0")) != "0":
-                actions.append(f"Disable Wi-Fi radio {band} (DEV2_ADT_WIFI_COMMON)")
-                if not dry_run:
-                    client.dm_set(
-                        "DEV2_ADT_WIFI_COMMON",
-                        {"stack": wf["stack"], "primaryEnable": "0"},
-                    )
+        actions.extend(set_wifi_enabled(client, enabled=False, dry_run=dry_run))
 
     return actions
 
@@ -499,6 +543,20 @@ def validate_router_password(new_password: str, old_password: str) -> None:
     )
     if classes < 2:
         raise ValueError("Password must include at least two character types (letters, digits, symbols)")
+
+
+def generate_strong_password(length: int = 18) -> str:
+    """Generate a cryptographically random password meeting router password rules."""
+    if not (6 <= length <= 32):
+        raise ValueError("Password length must be between 6 and 32 characters")
+    alphabet = string.ascii_letters + string.digits + "!@#$%^&*?"
+    while True:
+        pwd = "".join(secrets.choice(alphabet) for _ in range(length))
+        try:
+            validate_router_password(pwd, "")
+            return pwd
+        except ValueError:
+            continue
 
 
 def rotate_password(
