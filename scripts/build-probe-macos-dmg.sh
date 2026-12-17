@@ -47,7 +47,7 @@ uv run pyinstaller \
   --workpath "$ROOT_DIR/build/probe" \
   --distpath "$DIST_DIR" \
   --add-data "src/xgb430v_bridge/probe_assets:xgb430v_bridge/probe_assets" \
-  --collect-submodules webview \
+  --collect-all webview \
   src/xgb430v_bridge/probe_gui.py
 
 # Remove bare PyInstaller onedir sibling if only .app is needed

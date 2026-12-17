@@ -29,9 +29,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ! gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            NOTES=$(printf '%s\n' \
+              "Read-only compatibility checker for DIGI / TP-Link routers — does not change any router settings." \
+              "" \
+              "- **macOS (Apple Silicon):** download \`RouterReclaim-Probe-macos-arm64.dmg\`" \
+              "- **Windows (x86_64):** download \`RouterReclaim-Probe-windows-x86_64.exe\`" \
+              "" \
+              "### How to run" \
+              "1. Open the app while connected to your router's Wi-Fi or LAN." \
+              "2. Run the compatibility check (enter your router password for full OID, web JS, and backup checks, or leave blank for a basic fingerprint)." \
+              "3. Click **Save Report ZIP…** and send the \`.zip\` file back. Leave the raw \`_backupcfg.bin\` checkbox unchecked unless sending privately.")
             gh release create "${GITHUB_REF_NAME}" \
-              --title "${GITHUB_REF_NAME}" \
-              --generate-notes
+              --prerelease \
+              --title "RouterReclaim Probe (${GITHUB_REF_NAME})" \
+              --notes "$NOTES"
           fi
 
   build-windows-exe:
@@ -54,7 +65,7 @@ jobs:
             --name "RouterReclaim-Probe-windows-x86_64" \
             --icon packaging/icons/RouterReclaim.ico \
             --add-data "src/xgb430v_bridge/probe_assets;xgb430v_bridge/probe_assets" \
-            --collect-submodules webview \
+            --collect-all webview \
             src/xgb430v_bridge/probe_gui.py
           mkdir -p release-assets
           cp "dist/RouterReclaim-Probe-windows-x86_64.exe" "release-assets/RouterReclaim-Probe-windows-x86_64.exe"
