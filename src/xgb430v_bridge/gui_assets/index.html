@@ -270,10 +270,7 @@
           <div class="inset-group">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="sec_cwmp_title">Block ISP remote control</span>
-                  <button type="button" class="help-btn" data-help-overview="sec_cwmp_overview" data-help-tech="sec_cwmp_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="sec_cwmp_title">Block ISP remote control</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -296,10 +293,7 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="sec_remote_web_title">Block remote web admin</span>
-                  <button type="button" class="help-btn" data-help-overview="sec_remote_web_overview" data-help-tech="sec_remote_web_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="sec_remote_web_title">Block remote web admin</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -322,10 +316,7 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="sec_telnet_title">Block Telnet</span>
-                  <button type="button" class="help-btn" data-help-overview="sec_telnet_overview" data-help-tech="sec_telnet_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="sec_telnet_title">Block Telnet</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -348,10 +339,7 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="sec_ssh_title">Block SSH</span>
-                  <button type="button" class="help-btn" data-help-overview="sec_ssh_overview" data-help-tech="sec_ssh_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="sec_ssh_title">Block SSH</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -372,15 +360,15 @@
               </div>
             </div>
           </div>
+          <p class="group-footnote" data-i18n="reclaim_operator_footnote">
+            TR-069 / CWMP lets DIGI read or reset router settings remotely. Re-enabling Telnet or SSH here allows local LAN only; web admin re-enables HTTPS only.
+          </p>
 
           <h2 class="group-heading" data-i18n="reclaim_group_accounts">Account &amp; Wi-Fi</h2>
           <div class="inset-group">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="sec_admin_pwd_title">Hidden DIGI admin account</span>
-                  <button type="button" class="help-btn" data-help-overview="sec_admin_pwd_overview" data-help-tech="sec_admin_pwd_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="sec_admin_pwd_title">Hidden DIGI admin account</div>
               </div>
               <div class="setting-control">
                 <span id="admin-pwd-indicator" class="state-indicator hidden">
@@ -392,10 +380,7 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="sec_wifi_title">Router Wi-Fi</span>
-                  <button type="button" class="help-btn" data-help-overview="sec_wifi_overview" data-help-tech="sec_wifi_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="sec_wifi_title">Router Wi-Fi</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -416,6 +401,9 @@
               </div>
             </div>
           </div>
+          <p class="group-footnote" data-i18n="reclaim_accounts_footnote">
+            Alongside your sticker 'user' login, DIGI ships a hidden 'admin' account with full privileges. Turn off Wi-Fi if you use another router or mesh.
+          </p>
         </section>
 
         <!-- Pane: Bridge Mode -->
@@ -433,10 +421,7 @@
           <div class="inset-group">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="bridge_enable_title">Fibre Bridge Mode</span>
-                  <button type="button" class="help-btn" data-help-overview="bridge_enable_overview" data-help-tech="bridge_enable_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="bridge_enable_title">Fibre Bridge Mode</div>
                 <div id="bridge-active-indicator" class="setting-inline-status hidden">
                   <span class="s-dot ok"></span>
                   <span id="bridge-active-text"></span>
@@ -451,10 +436,7 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="bridge_mgmt_ip_title">Management IP</span>
-                  <button type="button" class="help-btn" data-help-overview="bridge_mgmt_ip_overview" data-help-tech="bridge_mgmt_ip_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="bridge_mgmt_ip_title">Management IP</div>
               </div>
               <div class="setting-control">
                 <span id="bridge-current-ip" class="mono muted-val selectable"></span>
@@ -464,10 +446,7 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="bridge_revert_title">Return to Routed Mode</span>
-                  <button type="button" class="help-btn" data-help-overview="bridge_revert_overview" data-help-tech="bridge_revert_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="bridge_revert_title">Return to Routed Mode</div>
               </div>
               <div class="setting-control">
                 <button type="button" id="btn-open-revert-modal" class="btn" data-i18n="btn_revert_bridge">
@@ -476,6 +455,9 @@
               </div>
             </div>
           </div>
+          <p class="group-footnote" data-i18n="bridge_main_footnote">
+            Hands your public IP directly to your own router to avoid double NAT while keeping landline VoIP active. Change the Management IP (e.g. 192.168.200.1) to avoid subnet conflicts.
+          </p>
         </section>
 
         <!-- Pane: Backups & Details -->
@@ -499,10 +481,7 @@
             <div class="setting-row-block">
               <div class="setting-row-main">
                 <div class="setting-copy">
-                  <div class="setting-title-row">
-                    <span class="setting-title" data-i18n="bak_pppoe_title">Internet login (PPPoE)</span>
-                    <button type="button" class="help-btn" data-help-overview="bak_pppoe_overview" data-help-tech="bak_pppoe_tech" aria-label="More details" aria-expanded="false">?</button>
-                  </div>
+                  <div class="setting-title" data-i18n="bak_pppoe_title">Internet login (PPPoE)</div>
                 </div>
                 <div class="setting-control">
                   <button type="button" id="btn-toggle-pppoe" class="btn" data-i18n="btn_show">Show</button>
@@ -514,10 +493,7 @@
             <div class="setting-row-block">
               <div class="setting-row-main">
                 <div class="setting-copy">
-                  <div class="setting-title-row">
-                    <span class="setting-title" data-i18n="bak_gpon_sip_title">Fibre serial &amp; landline VoIP</span>
-                    <button type="button" class="help-btn" data-help-overview="bak_gpon_sip_overview" data-help-tech="bak_gpon_sip_tech" aria-label="More details" aria-expanded="false">?</button>
-                  </div>
+                  <div class="setting-title" data-i18n="bak_gpon_sip_title">Fibre serial &amp; landline VoIP</div>
                 </div>
                 <div class="setting-control">
                   <button type="button" id="btn-toggle-gpon" class="btn" data-i18n="btn_show">Show</button>
@@ -529,10 +505,7 @@
             <div class="setting-row-block">
               <div class="setting-row-main">
                 <div class="setting-copy">
-                  <div class="setting-title-row">
-                    <span class="setting-title" data-i18n="bak_accounts_title">Router accounts</span>
-                    <button type="button" class="help-btn" data-help-overview="bak_accounts_overview" data-help-tech="bak_accounts_tech" aria-label="More details" aria-expanded="false">?</button>
-                  </div>
+                  <div class="setting-title" data-i18n="bak_accounts_title">Router accounts</div>
                 </div>
                 <div class="setting-control">
                   <button type="button" id="btn-toggle-accounts" class="btn" data-i18n="btn_show">Show</button>
@@ -543,10 +516,7 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title-row">
-                  <span class="setting-title" data-i18n="bak_offline_title">Offline backup file</span>
-                  <button type="button" class="help-btn" data-help-overview="bak_offline_overview" data-help-tech="bak_offline_tech" aria-label="More details" aria-expanded="false">?</button>
-                </div>
+                <div class="setting-title" data-i18n="bak_offline_title">Offline backup file</div>
               </div>
               <div class="setting-control">
                 <button type="button" id="btn-backups-open-file" class="btn" data-i18n="btn_open_backup">Open File…</button>
@@ -554,13 +524,13 @@
               </div>
             </div>
           </div>
+          <p class="group-footnote" data-i18n="backups_details_footnote">
+            In Bridge Mode, configure PPPoE downstream without a VLAN tag (untagged, MTU 1492, IPv6 DHCPv6-PD /56). Offline files decrypt TP-Link DES-ECB + LZSS backups locally.
+          </p>
         </section>
       </main>
     </section>
   </div>
-
-  <!-- Shared Help Popover -->
-  <div id="help-popover" class="help-popover hidden" role="tooltip"></div>
 
   <!-- Reusable Modal Overlay -->
   <div id="modal-overlay" class="modal-overlay hidden" role="presentation">

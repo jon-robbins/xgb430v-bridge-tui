@@ -381,6 +381,30 @@ body {
   border-top: 1px solid var(--border);
 }
 
+.group-footnote {
+  margin: 8px 4px 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+/* macOS full-height unified titlebar safe-area padding */
+html.platform-darwin .sidebar {
+  padding-top: 46px;
+}
+
+html.platform-darwin .workspace-main {
+  padding-top: 32px;
+}
+
+html.platform-darwin .connect-topbar {
+  padding-top: 30px;
+}
+
+html.platform-darwin .offline-shell {
+  padding-top: 36px;
+}
+
 .recovery-footer {
   margin: 20px 4px 0;
   font-size: 11px;
@@ -795,68 +819,10 @@ body {
   min-width: 0;
 }
 
-.setting-title-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-}
-
 .setting-title {
   font-size: 13px;
   font-weight: 400;
   color: var(--text);
-}
-
-.help-btn {
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.help-btn:hover,
-.help-btn[aria-expanded="true"] {
-  color: var(--text);
-  border-color: var(--text-muted);
-  background: rgba(128, 128, 136, 0.14);
-}
-
-.help-popover {
-  position: fixed;
-  z-index: 60;
-  max-width: 320px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
-  pointer-events: auto;
-}
-
-.help-popover-overview {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--text);
-}
-
-.help-popover-tech {
-  margin-top: 5px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--text-muted);
 }
 
 .setting-inline-status {

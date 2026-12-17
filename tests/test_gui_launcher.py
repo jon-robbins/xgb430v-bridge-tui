@@ -16,6 +16,7 @@ from xgb430v_bridge.client import _redact_payload
 from xgb430v_bridge.gui import (
     WEBVIEW2_URL,
     PyWebViewDialogProvider,
+    _configure_macos_unified_titlebar,
     _show_windows_error,
     build_html_document,
     main,
@@ -378,3 +379,70 @@ def test_redact_payload_masks_secrets_only() -> None:
     assert redacted["enableCWMP"] == "0"
     assert redacted["vlanID"] == "20"
     assert redacted["alias"] == "LAN5"
+
+
+def test_build_html_document_marks_darwin_only() -> None:
+    assets = resolve_assets_dir()
+    mac_html = build_html_document(assets, platform="darwin")
+    win_html = build_html_document(assets, platform="win32")
+    assert '<html lang="en" class="platform-darwin">' in mac_html
+    assert 'class="platform-darwin"' not in win_html
+
+
+def test_configure_macos_unified_titlebar_sets_transparent_full_size_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeContainer:
+        def __init__(self) -> None:
+            self.bg = None
+
+        def setBackgroundColor_(self, color: Any) -> None:
+            self.bg = color
+
+    container = FakeContainer()
+
+    class FakeNSWindow:
+        def __init__(self) -> None:
+            self.mask = 7
+            self.transparent: bool | None = None
+            self.title_visibility: int | None = None
+
+        def styleMask(self) -> int:
+            return self.mask
+
+        def setStyleMask_(self, val: int) -> None:
+            self.mask = val
+
+        def setTitlebarAppearsTransparent_(self, flag: bool) -> None:
+            self.transparent = flag
+
+        def setTitleVisibility_(self, vis: int) -> None:
+            self.title_visibility = vis
+
+        def contentView(self) -> Any:
+            return SimpleNamespace(
+                superview=lambda: SimpleNamespace(
+                    subviews=lambda: SimpleNamespace(lastObject=lambda: container)
+                )
+            )
+
+    ns_win = FakeNSWindow()
+    win = SimpleNamespace(native=ns_win)
+    fake_appkit = SimpleNamespace(
+        NSWindowStyleMaskFullSizeContentView=32768,
+        NSWindowTitleHidden=1,
+        NSColor=SimpleNamespace(clearColor=lambda: "CLEAR"),
+    )
+    monkeypatch.setitem(sys.modules, "AppKit", fake_appkit)
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    _configure_macos_unified_titlebar(win)
+    assert ns_win.transparent is None
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    _configure_macos_unified_titlebar(SimpleNamespace(native=None))
+    _configure_macos_unified_titlebar(win)
+    assert ns_win.mask == (7 | 32768)
+    assert ns_win.transparent is True
+    assert ns_win.title_visibility == 1
+    assert container.bg == "CLEAR"

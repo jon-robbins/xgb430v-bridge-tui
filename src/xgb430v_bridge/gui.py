@@ -7,6 +7,7 @@ import ctypes
 import logging
 import os
 import sys
+from contextlib import suppress
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -39,10 +40,17 @@ def resolve_assets_dir() -> Path:
     raise FileNotFoundError(f"RouterReclaim GUI assets directory not found (checked {local_dir})")
 
 
-def build_html_document(assets_dir: Path | None = None) -> str:
+def build_html_document(
+    assets_dir: Path | None = None,
+    *,
+    platform: str | None = None,
+) -> str:
     """Assemble the self-contained RouterReclaim HTML document with inline CSS and JS."""
     root = assets_dir if assets_dir is not None else resolve_assets_dir()
     html = (root / "index.html").read_text(encoding="utf-8")
+    target_platform = platform if platform is not None else sys.platform
+    if target_platform == "darwin":
+        html = html.replace('<html lang="en">', '<html lang="en" class="platform-darwin">', 1)
     css = (root / "styles.css").read_text(encoding="utf-8")
     js = (root / "app.js").read_text(encoding="utf-8")
     return html.replace("/*__INLINE_CSS__*/", css, 1).replace("/*__INLINE_JS__*/", js, 1)
@@ -182,6 +190,29 @@ def _configure_debug_logging() -> None:
         pkg_logger.addHandler(handler)
 
 
+def _configure_macos_unified_titlebar(window: Any) -> None:
+    """Extend WebView content behind a transparent full-height macOS titlebar."""
+    if sys.platform != "darwin":
+        return
+    ns_window = getattr(window, "native", None)
+    if ns_window is None:
+        return
+    try:
+        import AppKit
+    except ImportError:
+        return
+
+    full_size_mask = getattr(AppKit, "NSWindowStyleMaskFullSizeContentView", 1 << 15)
+    title_hidden = getattr(AppKit, "NSWindowTitleHidden", 1)
+    ns_window.setStyleMask_(ns_window.styleMask() | full_size_mask)
+    ns_window.setTitlebarAppearsTransparent_(True)
+    ns_window.setTitleVisibility_(title_hidden)
+    with suppress(Exception):
+        titlebar_container = ns_window.contentView().superview().subviews().lastObject()
+        if hasattr(titlebar_container, "setBackgroundColor_"):
+            titlebar_container.setBackgroundColor_(AppKit.NSColor.clearColor())
+
+
 def _window_title(*, use_mock: bool, is_debug: bool) -> str:
     tags: list[str] = []
     if use_mock:
@@ -272,6 +303,11 @@ def main(argv: list[str] | None = None) -> int:
             text_select=True,
         )
         dialogs.window = window
+        if sys.platform == "darwin":
+            events = getattr(window, "events", None)
+            before_show = getattr(events, "before_show", None)
+            if before_show is not None:
+                before_show += _configure_macos_unified_titlebar
         webview.start(debug=enable_devtools)
     except Exception as exc:  # noqa: BLE001 - top-level GUI boundary catches WebView backend errors
         if sys.platform == "win32":

@@ -25,6 +25,13 @@ REQUIRED_SETTING_PREFIXES = (
     "bak_offline",
 )
 
+REQUIRED_GROUP_FOOTNOTES = (
+    "reclaim_operator_footnote",
+    "reclaim_accounts_footnote",
+    "bridge_main_footnote",
+    "backups_details_footnote",
+)
+
 
 def test_gui_translations_cover_all_supported_languages_and_placeholders() -> None:
     en = GUI_TRANSLATIONS["en"]
@@ -39,13 +46,13 @@ def test_gui_translations_cover_all_supported_languages_and_placeholders() -> No
             ), f"Placeholder mismatch for {lang}.{key}"
 
 
-def test_every_setting_has_title_overview_and_technical_copy() -> None:
+def test_every_setting_title_and_group_footnote_is_translated() -> None:
     for lang in SUPPORTED_LANGS:
         cat = GUI_TRANSLATIONS[lang]
         for prefix in REQUIRED_SETTING_PREFIXES:
             assert f"{prefix}_title" in cat, f"Missing {lang}.{prefix}_title"
-            assert f"{prefix}_overview" in cat, f"Missing {lang}.{prefix}_overview"
-            assert f"{prefix}_tech" in cat, f"Missing {lang}.{prefix}_tech"
+        for key in REQUIRED_GROUP_FOOTNOTES:
+            assert key in cat, f"Missing {lang}.{key}"
 
 
 def test_get_gui_locale_payload_normalises_and_switches_language() -> None:
