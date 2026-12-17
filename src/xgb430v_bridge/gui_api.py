@@ -63,7 +63,7 @@ class DialogProvider(Protocol):
     ) -> Path | None: ...
 
 
-_HANDLED_ERRORS = (RouterError, BackupError, httpx.HTTPError, OSError, ValueError)
+_HANDLED_ERRORS = (RouterError, BackupError, httpx.HTTPError, httpx.InvalidURL, OSError, ValueError)
 _CLOSE_ERRORS = (RouterError, httpx.HTTPError, OSError)
 
 
@@ -83,7 +83,7 @@ def _map_exception(exc: Exception) -> dict[str, Any]:
         return _error_payload(code, str(exc))
     if isinstance(exc, (httpx.HTTPError, OSError)):
         return _error_payload("unreachable", str(exc))
-    if isinstance(exc, ValueError):
+    if isinstance(exc, (httpx.InvalidURL, ValueError)):
         return _error_payload("invalid_input", str(exc))
     if isinstance(exc, RouterError):
         return _error_payload("generic", str(exc))
@@ -305,15 +305,17 @@ class GuiController:
             self._offline_xml = ""
             self._offline_creds = None
             self._offline_filename = ""
-            client = self._client_factory(target_host, 10.0)
+            client: Any = None
             try:
+                client = self._client_factory(target_host, 10.0)
                 effective_pwd, creds = smart_login(client, password)
                 status = fetch_status(client)
                 role = str(getattr(client, "username", "") or "admin")
                 status_dict = _serialize_status(status, role=role, host=target_host)
             except _HANDLED_ERRORS as exc:
-                with suppress(*_CLOSE_ERRORS):
-                    client.close()
+                if client is not None:
+                    with suppress(*_CLOSE_ERRORS):
+                        client.close()
                 return _map_exception(exc)
 
             self._client = client
@@ -435,7 +437,11 @@ class GuiController:
                 old_password=self._active_password,
                 new_password=new_password,
             )
-            client.login("admin", new_password)
+            try:
+                client.login("admin", new_password)
+            except _HANDLED_ERRORS:
+                self._clear_session_locked()
+                raise
             self._active_password = new_password
             if self._cached_creds is not None:
                 for entry in self._cached_creds.accounts:

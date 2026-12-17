@@ -84,10 +84,13 @@ class FakeRouterClient:
         self.aes_backup = False
         self.raise_on_fetch: Exception | None = None
         self.raise_on_write: Exception | None = None
+        self.raise_on_relogin: Exception | None = None
         self.backup_bytes = _encrypt_backup_xml(SAMPLE_BACKUP_XML)
 
     def login(self, username: str, password: str) -> None:
         self.login_attempts.append(username)
+        if self.raise_on_relogin is not None and len(self.login_attempts) >= 2:
+            raise self.raise_on_relogin
         if self.lockout:
             raise LoginLockedError("locked")
         if self.session_busy:
@@ -530,3 +533,23 @@ def test_error_mapping_and_lock_thread_safety(tmp_path: Path) -> None:
 
     fake5.raise_on_write = RouterError("unexpected")
     assert ctrl5.set_cwmp(False)["error_code"] == "generic"
+
+
+def test_connect_malformed_host_maps_invalid_url_without_network() -> None:
+    res = GuiController(discover_fn=lambda: None).connect("192.168.1.1:abc", "pass")
+    assert res["ok"] is False
+    assert res["error_code"] == "invalid_input"
+
+
+def test_rotate_admin_password_clears_session_when_reauth_fails() -> None:
+    fake = FakeRouterClient("192.168.1.1")
+    ctrl = GuiController(client_factory=lambda host, timeout: fake, discover_fn=lambda: None)
+    assert ctrl.connect("192.168.1.1", "secret-admin-9")["ok"] is True
+
+    fake.raise_on_relogin = httpx.ConnectError("router rebooting")
+    res = ctrl.rotate_admin_password("NewStrongPass99!")
+    assert res["ok"] is False
+    assert res["error_code"] == "unreachable"
+    assert fake.logged_out is True
+    assert fake.closed is True
+    assert ctrl.refresh_status()["error_code"] == "not_connected"
