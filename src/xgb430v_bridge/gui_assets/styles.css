@@ -89,7 +89,6 @@ body {
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
   user-select: none;
 }
 
@@ -213,7 +212,7 @@ body {
   height: 28px;
   padding: 0 12px;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--text);
   background: var(--btn-bg);
@@ -355,7 +354,6 @@ body {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.02em;
 }
 
 .lead {
@@ -367,11 +365,9 @@ body {
 .group-heading {
   margin: 20px 0 8px;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+  color: var(--text);
 }
 
 .inset-group {
@@ -387,7 +383,7 @@ body {
 
 .recovery-footer {
   margin: 20px 4px 0;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -399,7 +395,7 @@ body {
   border-radius: 8px;
   background: var(--notice-info-bg);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .inline-notice.ok {
@@ -469,8 +465,8 @@ body {
 .field-label {
   display: block;
   margin-bottom: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -482,7 +478,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -500,7 +496,7 @@ body {
 
 .field-help {
   margin: 5px 0 0;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -569,7 +565,7 @@ body {
 
 .device-meta {
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-muted);
   display: flex;
   align-items: center;
@@ -653,7 +649,7 @@ body {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -721,7 +717,7 @@ body {
 }
 
 .summary-label {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-muted);
   margin-bottom: 4px;
 }
@@ -731,7 +727,7 @@ body {
   align-items: center;
   gap: 7px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -758,8 +754,8 @@ body {
 }
 
 .port-name {
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 400;
   color: var(--text);
   white-space: nowrap;
 }
@@ -800,13 +796,13 @@ body {
 
 .setting-title {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text);
 }
 
 .setting-overview {
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
@@ -816,16 +812,14 @@ body {
   gap: 6px;
   margin-top: 5px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
 }
 
 .setting-tech {
-  margin-top: 4px;
-  font-family: var(--font-mono);
+  margin-top: 2px;
   font-size: 11px;
   color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .setting-control {
@@ -895,7 +889,7 @@ body {
 
 .cred-val {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   overflow-wrap: anywhere;
@@ -1006,7 +1000,7 @@ body {
 }
 
 .modal-section-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
 }
@@ -1027,13 +1021,13 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   cursor: pointer;
 }
 
 .validation-hint {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
