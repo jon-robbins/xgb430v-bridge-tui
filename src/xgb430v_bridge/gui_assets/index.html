@@ -270,11 +270,13 @@
           <div class="inset-group">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_cwmp_title">ISP remote control</div>
-                <div class="setting-overview" data-i18n="sec_cwmp_overview">
-                  Stops DIGI servers from reading or overwriting router settings.
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="sec_cwmp_title">Block ISP remote control</span>
+                  <button type="button" class="help-btn" data-help-key="sec_cwmp_tech" aria-label="More details" aria-expanded="false">?</button>
                 </div>
-                <div class="setting-tech" data-i18n="sec_cwmp_tech">TR-069 / CWMP · DEV2_MANAGEMENT_SERVER</div>
+                <div class="setting-overview" data-i18n="sec_cwmp_overview">
+                  Stops DIGI from reading or changing settings remotely.
+                </div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -289,7 +291,7 @@
                   aria-checked="false"
                   aria-labelledby="cwmp-switch-label"
                 >
-                  <span id="cwmp-switch-label" class="sr-only" data-i18n="sec_cwmp_title">ISP remote control</span>
+                  <span id="cwmp-switch-label" class="sr-only" data-i18n="sec_cwmp_title">Block ISP remote control</span>
                   <span class="switch-thumb"></span>
                 </button>
               </div>
@@ -297,11 +299,13 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_remote_web_title">Block remote web admin</div>
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="sec_remote_web_title">Block remote web admin</span>
+                  <button type="button" class="help-btn" data-help-key="sec_remote_web_tech" aria-label="More details" aria-expanded="false">?</button>
+                </div>
                 <div class="setting-overview" data-i18n="sec_remote_web_overview">
                   Stops router login from outside your home network.
                 </div>
-                <div class="setting-tech" data-i18n="sec_remote_web_tech">External HTTP/HTTPS · Re-enables as HTTPS only</div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -324,11 +328,13 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_telnet_title">Block Telnet</div>
-                <div class="setting-overview" data-i18n="sec_telnet_overview">
-                  Disables unencrypted plaintext command-line shell access.
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="sec_telnet_title">Block Telnet</span>
+                  <button type="button" class="help-btn" data-help-key="sec_telnet_tech" aria-label="More details" aria-expanded="false">?</button>
                 </div>
-                <div class="setting-tech" data-i18n="sec_telnet_tech">Legacy remote shell · Re-enables on local LAN only</div>
+                <div class="setting-overview" data-i18n="sec_telnet_overview">
+                  Turns off unencrypted command-line access.
+                </div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -351,11 +357,13 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_ssh_title">Block SSH</div>
-                <div class="setting-overview" data-i18n="sec_ssh_overview">
-                  Disables encrypted shell login unless you need local CLI access.
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="sec_ssh_title">Block SSH</span>
+                  <button type="button" class="help-btn" data-help-key="sec_ssh_tech" aria-label="More details" aria-expanded="false">?</button>
                 </div>
-                <div class="setting-tech" data-i18n="sec_ssh_tech">Encrypted shell · Re-enables on local LAN only</div>
+                <div class="setting-overview" data-i18n="sec_ssh_overview">
+                  Turns off encrypted shell login.
+                </div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -381,11 +389,13 @@
           <div class="inset-group">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_admin_pwd_title">Admin password</div>
-                <div class="setting-overview" data-i18n="sec_admin_pwd_overview">
-                  Replace the hidden factory administrator password.
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="sec_admin_pwd_title">Hidden DIGI admin account</span>
+                  <button type="button" class="help-btn" data-help-key="sec_admin_pwd_tech" aria-label="More details" aria-expanded="false">?</button>
                 </div>
-                <div class="setting-tech" data-i18n="sec_admin_pwd_tech">Account: admin · /cgi/auth</div>
+                <div class="setting-overview" data-i18n="sec_admin_pwd_overview">
+                  Replace DIGI's hidden factory 'admin' password.
+                </div>
               </div>
               <div class="setting-control">
                 <span id="admin-pwd-indicator" class="state-indicator hidden">
@@ -397,11 +407,13 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="sec_wifi_title">Router Wi-Fi</div>
-                <div class="setting-overview" data-i18n="sec_wifi_overview">
-                  Keep on for normal use, or turn off if using another router.
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="sec_wifi_title">Router Wi-Fi</span>
+                  <button type="button" class="help-btn" data-help-key="sec_wifi_tech" aria-label="More details" aria-expanded="false">?</button>
                 </div>
-                <div class="setting-tech" data-i18n="sec_wifi_tech">2.4 &amp; 5 GHz radios</div>
+                <div class="setting-overview" data-i18n="sec_wifi_overview">
+                  Turn off if you use a separate Wi-Fi router.
+                </div>
               </div>
               <div class="setting-control">
                 <span class="state-indicator">
@@ -439,7 +451,10 @@
           <div class="inset-group">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="bridge_enable_title">Fibre Bridge Mode</div>
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="bridge_enable_title">Fibre Bridge Mode</span>
+                  <button type="button" class="help-btn" data-help-key="bridge_enable_tech" aria-label="More details" aria-expanded="false">?</button>
+                </div>
                 <div class="setting-overview" data-i18n="bridge_enable_overview">
                   Passes fibre through one port and pauses built-in routing.
                 </div>
@@ -447,7 +462,6 @@
                   <span class="s-dot ok"></span>
                   <span id="bridge-active-text"></span>
                 </div>
-                <div class="setting-tech" data-i18n="bridge_enable_tech">GPON Bridge · DEV2_ADT_WAN</div>
               </div>
               <div class="setting-control">
                 <button type="button" id="btn-open-bridge-modal" class="btn btn-primary" data-i18n="btn_setup_bridge">
@@ -458,11 +472,13 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="bridge_mgmt_ip_title">Management IP</div>
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="bridge_mgmt_ip_title">Management IP</span>
+                  <button type="button" class="help-btn" data-help-key="bridge_mgmt_ip_tech" aria-label="More details" aria-expanded="false">?</button>
+                </div>
                 <div class="setting-overview" data-i18n="bridge_mgmt_ip_overview">
                   Avoid IP conflicts with your own router (e.g. 192.168.200.1).
                 </div>
-                <div class="setting-tech" data-i18n="bridge_mgmt_ip_tech">LAN IPv4 · DEV2_ADT_LAN</div>
               </div>
               <div class="setting-control">
                 <span id="bridge-current-ip" class="mono muted-val selectable"></span>
@@ -472,11 +488,13 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="bridge_revert_title">Return to Routed Mode</div>
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="bridge_revert_title">Return to Routed Mode</span>
+                  <button type="button" class="help-btn" data-help-key="bridge_revert_tech" aria-label="More details" aria-expanded="false">?</button>
+                </div>
                 <div class="setting-overview" data-i18n="bridge_revert_overview">
                   Remove the bridge and restore stock DIGI routing.
                 </div>
-                <div class="setting-tech" data-i18n="bridge_revert_tech">Restore PON PPPoE · DEV2_ADT_WAN</div>
               </div>
               <div class="setting-control">
                 <button type="button" id="btn-open-revert-modal" class="btn" data-i18n="btn_revert_bridge">
@@ -508,11 +526,13 @@
             <div class="setting-row-block">
               <div class="setting-row-main">
                 <div class="setting-copy">
-                  <div class="setting-title" data-i18n="bak_pppoe_title">Internet login (PPPoE)</div>
-                  <div class="setting-overview" data-i18n="bak_pppoe_overview">
-                    Credentials for your own router in Bridge Mode (no VLAN tag needed).
+                  <div class="setting-title-row">
+                    <span class="setting-title" data-i18n="bak_pppoe_title">Internet login (PPPoE)</span>
+                    <button type="button" class="help-btn" data-help-key="bak_pppoe_tech" aria-label="More details" aria-expanded="false">?</button>
                   </div>
-                  <div class="setting-tech" data-i18n="bak_pppoe_tech">PPPoE · Untagged in bridge</div>
+                  <div class="setting-overview" data-i18n="bak_pppoe_overview">
+                    Credentials for your own router in Bridge Mode.
+                  </div>
                 </div>
                 <div class="setting-control">
                   <button type="button" id="btn-toggle-pppoe" class="btn" data-i18n="btn_show">Show</button>
@@ -524,11 +544,13 @@
             <div class="setting-row-block">
               <div class="setting-row-main">
                 <div class="setting-copy">
-                  <div class="setting-title" data-i18n="bak_gpon_sip_title">Fibre serial &amp; landline VoIP</div>
-                  <div class="setting-overview" data-i18n="bak_gpon_sip_overview">
-                    GPON serial number and voice settings from router config.
+                  <div class="setting-title-row">
+                    <span class="setting-title" data-i18n="bak_gpon_sip_title">Fibre serial &amp; landline VoIP</span>
+                    <button type="button" class="help-btn" data-help-key="bak_gpon_sip_tech" aria-label="More details" aria-expanded="false">?</button>
                   </div>
-                  <div class="setting-tech" data-i18n="bak_gpon_sip_tech">GPON SN · SIP VoIP</div>
+                  <div class="setting-overview" data-i18n="bak_gpon_sip_overview">
+                    Fibre serial number and landline VoIP credentials.
+                  </div>
                 </div>
                 <div class="setting-control">
                   <button type="button" id="btn-toggle-gpon" class="btn" data-i18n="btn_show">Show</button>
@@ -540,11 +562,13 @@
             <div class="setting-row-block">
               <div class="setting-row-main">
                 <div class="setting-copy">
-                  <div class="setting-title" data-i18n="bak_accounts_title">Router accounts</div>
+                  <div class="setting-title-row">
+                    <span class="setting-title" data-i18n="bak_accounts_title">Router accounts</span>
+                    <button type="button" class="help-btn" data-help-key="bak_accounts_tech" aria-label="More details" aria-expanded="false">?</button>
+                  </div>
                   <div class="setting-overview" data-i18n="bak_accounts_overview">
                     Local admin and user passwords stored in the backup.
                   </div>
-                  <div class="setting-tech" data-i18n="bak_accounts_tech">Local accounts · _backupcfg.bin</div>
                 </div>
                 <div class="setting-control">
                   <button type="button" id="btn-toggle-accounts" class="btn" data-i18n="btn_show">Show</button>
@@ -555,11 +579,13 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-title" data-i18n="bak_offline_title">Offline backup file</div>
-                <div class="setting-overview" data-i18n="bak_offline_overview">
-                  Decrypt a saved .bin backup locally or export XML.
+                <div class="setting-title-row">
+                  <span class="setting-title" data-i18n="bak_offline_title">Offline backup file</span>
+                  <button type="button" class="help-btn" data-help-key="bak_offline_tech" aria-label="More details" aria-expanded="false">?</button>
                 </div>
-                <div class="setting-tech" data-i18n="bak_offline_tech">DES-ECB + TP-Link LZSS</div>
+                <div class="setting-overview" data-i18n="bak_offline_overview">
+                  Decrypt a saved .bin backup or export XML.
+                </div>
               </div>
               <div class="setting-control">
                 <button type="button" id="btn-backups-open-file" class="btn" data-i18n="btn_open_backup">Open File…</button>
@@ -571,6 +597,9 @@
       </main>
     </section>
   </div>
+
+  <!-- Shared Help Popover -->
+  <div id="help-popover" class="help-popover hidden" role="tooltip"></div>
 
   <!-- Reusable Modal Overlay -->
   <div id="modal-overlay" class="modal-overlay hidden" role="presentation">

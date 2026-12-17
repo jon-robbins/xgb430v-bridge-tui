@@ -228,7 +228,49 @@
     }
   }
 
+  let activeHelpBtn = null;
+
+  function closeHelpPopover() {
+    const pop = $("help-popover");
+    if (pop) {
+      pop.classList.add("hidden");
+      pop.textContent = "";
+    }
+    if (activeHelpBtn) {
+      activeHelpBtn.setAttribute("aria-expanded", "false");
+      activeHelpBtn = null;
+    }
+  }
+
+  function openHelpPopover(btn) {
+    if (activeHelpBtn === btn) {
+      closeHelpPopover();
+      return;
+    }
+    closeHelpPopover();
+    const key = btn.getAttribute("data-help-key");
+    const pop = $("help-popover");
+    if (!key || !pop) {
+      return;
+    }
+    pop.textContent = t(key);
+    pop.classList.remove("hidden");
+    const rect = btn.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const margin = 12;
+    let top = rect.bottom + 6;
+    if (top + popRect.height > window.innerHeight - margin) {
+      top = Math.max(margin, rect.top - popRect.height - 6);
+    }
+    const left = Math.max(margin, Math.min(rect.left, window.innerWidth - popRect.width - margin));
+    pop.style.top = `${top}px`;
+    pop.style.left = `${left}px`;
+    btn.setAttribute("aria-expanded", "true");
+    activeHelpBtn = btn;
+  }
+
   function applyLocale(localePayload) {
+    closeHelpPopover();
     if (!localePayload) {
       return;
     }
@@ -294,6 +336,7 @@
   }
 
   function setTab(tabName) {
+    closeHelpPopover();
     state.tab = tabName;
     document.querySelectorAll(".nav-item[data-tab]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === tabName);
@@ -1592,12 +1635,19 @@
       }
     });
 
-    // Global keyboard shortcuts: Escape closes modal, Cmd/Ctrl+R refreshes router status
+    // Global keyboard shortcuts: Escape closes popover/modal, Cmd/Ctrl+R refreshes router status
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !$("modal-overlay").classList.contains("hidden")) {
-        event.preventDefault();
-        closeModal();
-        return;
+      if (event.key === "Escape") {
+        if (activeHelpBtn) {
+          event.preventDefault();
+          closeHelpPopover();
+          return;
+        }
+        if (!$("modal-overlay").classList.contains("hidden")) {
+          event.preventDefault();
+          closeModal();
+          return;
+        }
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "r") {
         event.preventDefault();
@@ -1606,6 +1656,24 @@
         }
       }
     });
+
+    document.addEventListener("click", (event) => {
+      const helpBtn = event.target.closest(".help-btn");
+      if (helpBtn) {
+        event.stopPropagation();
+        openHelpPopover(helpBtn);
+        return;
+      }
+      if (activeHelpBtn && !event.target.closest("#help-popover")) {
+        closeHelpPopover();
+      }
+    });
+
+    window.addEventListener("resize", closeHelpPopover);
+    const workspaceMain = document.querySelector(".workspace-main");
+    if (workspaceMain) {
+      workspaceMain.addEventListener("scroll", closeHelpPopover, { passive: true });
+    }
 
     // Language selector
     $("lang-select").addEventListener("change", async (event) => {

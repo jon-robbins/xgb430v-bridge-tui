@@ -38,12 +38,14 @@ def test_all_data_i18n_keys_exist_in_translation_catalogue() -> None:
     en_keys = set(GUI_TRANSLATIONS["en"].keys())
 
     html_keys = set(re.findall(r'data-i18n="([a-z0-9_]+)"', html))
+    html_help_keys = set(re.findall(r'data-help-key="([a-z0-9_]+)"', html))
     html_placeholder_keys = set(re.findall(r'data-i18n-placeholder="([a-z0-9_]+)"', html))
     js_keys = set(re.findall(r'\bt\(\s*["\']([a-z0-9_]+)["\']', js))
     assert html_keys, "Expected data-i18n keys in index.html"
+    assert html_help_keys, "Expected data-help-key attributes in index.html"
     assert js_keys, "Expected t(...) calls in app.js"
 
-    missing = (html_keys | html_placeholder_keys | js_keys) - en_keys
+    missing = (html_keys | html_help_keys | html_placeholder_keys | js_keys) - en_keys
     assert not missing, f"Missing translation keys: {sorted(missing)}"
 
 
