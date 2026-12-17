@@ -91,12 +91,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - name: Import Developer ID certificate (if configured)
-        if: ${{ secrets.MACOS_CERT_P12_B64 != '' }}
         env:
           MACOS_CERT_P12_B64: ${{ secrets.MACOS_CERT_P12_B64 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
           KEYCHAIN_PASSWORD: ${{ runner.temp }}-build-keychain
         run: |
+          if [[ -z "${MACOS_CERT_P12_B64:-}" ]]; then
+            echo "No MACOS_CERT_P12_B64 secret configured; skipping Developer ID import."
+            exit 0
+          fi
           KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
           echo "$MACOS_CERT_P12_B64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
@@ -107,12 +110,15 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           rm -f "$RUNNER_TEMP/cert.p12"
       - name: Store notarization profile (if configured)
-        if: ${{ secrets.APPLE_ID != '' && secrets.APPLE_APP_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          if [[ -z "${APPLE_ID:-}" || -z "${APPLE_APP_PASSWORD:-}" || -z "${APPLE_TEAM_ID:-}" ]]; then
+            echo "No notarization secrets configured; skipping notarytool setup."
+            exit 0
+          fi
           xcrun notarytool store-credentials "ci-notary" \
             --apple-id "$APPLE_ID" \
             --team-id "$APPLE_TEAM_ID" \
